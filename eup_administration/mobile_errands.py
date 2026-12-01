@@ -1,6 +1,6 @@
 """Approval inbox and transactional in-app notices for runner requests."""
 import frappe
-from frappe.utils import cint
+from frappe.utils import cint, add_days, getdate
 from eup_administration import runner
 
 DOCTYPE = "ADM Service Request"
@@ -30,6 +30,9 @@ def notify_transition(doc):
         if not recipients:
             recipients = {u for u in members("System Manager") if actionable(doc, u)}
         title = "مشوار مندوب بانتظار موافقتك"
+    elif doc.status == "Assigned" and doc.assigned_runner:
+        recipients = {doc.assigned_runner}
+        title = "تم إسناد مشوار مندوب إليك"
     elif doc.status in {"Approved", "Rejected"}:
         recipients = {doc.requested_by}
         title = "تمت الموافقة على مشوار المندوب" if doc.status == "Approved" else "تم رفض مشوار المندوب"
@@ -79,3 +82,53 @@ def decide(name, decision, reason=""):
     if decision == "reject":
         return runner.reject_request(name, reason)
     frappe.throw("قرار غير صالح")
+
+
+def can_dispatch(doc):
+    return runner.is_admin() and (
+        doc.status == "Approved" or
+        (doc.status == "Pending Approval" and actionable(doc, frappe.session.user))
+    )
+
+
+@frappe.whitelist(methods=["GET"])
+def dispatch_options(name):
+    doc = frappe.get_doc(DOCTYPE, name)
+    doc.check_permission("read")
+    if not can_dispatch(doc):
+        frappe.throw("Dispatch unavailable", frappe.PermissionError)
+    users = members(runner.RUNNER_ROLE)
+    return frappe.get_all("User", filters={"name": ["in", users]}, fields=["name", "full_name"],
+                          order_by="full_name asc, name asc") if users else []
+
+
+@frappe.whitelist(methods=["POST"])
+def dispatch(name, assignee):
+    doc = runner._load(name)
+    doc.check_permission("read")
+    if not can_dispatch(doc):
+        frappe.throw("Dispatch unavailable", frappe.PermissionError)
+    if not runner.valid_runner(assignee):
+        frappe.throw("Select an enabled Administration Runner")
+    if doc.status == "Pending Approval":
+        runner.approve_request(name)
+    return runner.assign_runner(name, assignee)
+
+
+@frappe.whitelist(methods=["GET"])
+def my_errands(bucket="due", offset=0):
+    if bucket not in ("due", "upcoming", "active"):
+        frappe.throw("Unknown errand list")
+    user = frappe.session.user
+    if not runner.valid_runner(user):
+        return {"rows": [], "more": False, "runner": False}
+    filters = {"assigned_runner": user, "status": "In Progress" if bucket == "active" else "Assigned"}
+    today = getdate()
+    if bucket != "active":
+        tomorrow = add_days(today, 1)
+        filters["needed_by"] = ["<" if bucket == "due" else ">=", str(tomorrow) + " 00:00:00"]
+    rows = frappe.get_list(DOCTYPE, filters=filters, fields=["name", "purpose", "service_location", "needed_by"],
+                           order_by="needed_by asc, name asc", start=max(0, cint(offset)), page_length=21)
+    for row in rows:
+        row["overdue"] = getdate(row.needed_by) < today
+    return {"rows": rows[:20], "more": len(rows) > 20, "runner": True}

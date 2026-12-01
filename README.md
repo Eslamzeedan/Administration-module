@@ -1,6 +1,12 @@
-# EuP Administration 4.0.0rc7
+# EuP Administration 4.0.0rc8
 
-Fleet, meetings, runner services, supplies and administrative workflows for EuP Egypt on Frappe and ERPNext v16. This branch includes the staging mobile service APIs. The Android client is distributed separately.
+Fleet, meetings, runner services, supplies and administrative workflows for EuP Egypt on Frappe and ERPNext v16. This branch includes the staging mobile service APIs. Includes runner assignment and the assigned-errands lists for today, upcoming and in-progress work.
+
+## Android app 1.11-stage
+
+[Download the signed staging APK](downloads/EuP-Administration-1.11-stage.apk) or [browse its native Android source](android/). On the sign-in screen, enter the HTTPS origin of the Frappe site and sign in with a site user. Android assignment notifications use periodic polling. The existing staging HTTP exception is retained.
+
+APK SHA-256 is `95327414dd3fce60db86601e99351a6bbd91313ff490b3fd241e9d479a4aa22b`. To build the test client on Windows with JDK 21, Android SDK Platform 35 and Build Tools 35.0.0, run `android/build.ps1`. It uses a local test keystore. The backend for the app is in `eup_administration/`.
 
 ## Install on a VM
 
@@ -10,7 +16,7 @@ From the bench directory, verify that Frappe and ERPNext are both v16 and that E
 SITE=your-site.example
 bench version
 bench --site "$SITE" list-apps
-bench get-app --branch release/administration-v4-rc7 eup_administration https://github.com/Eslamzeedan/Administration-module.git
+bench get-app --branch release/administration-v4-rc8 eup_administration https://github.com/Eslamzeedan/Administration-module.git
 bench --site "$SITE" backup --with-files
 bench --site "$SITE" install-app eup_administration
 bench build --app eup_administration
@@ -27,7 +33,7 @@ For rollback, put the site in maintenance mode and restore matching prior app re
 
 ## Release verification
 
-The staging source for this release passed 249 Python unit tests and 36 frontend tests. The RC6 historical integration results are recorded in [RC6 acceptance](RC6_ACCEPTANCE.md). A clean-site install, restoration drill and end-to-end user acceptance for RC7 must be verified on the target VM before production rollout.
+The staging source for this release passed 249 Python unit tests and 36 frontend tests. The RC6 historical integration results are recorded in [RC6 acceptance](RC6_ACCEPTANCE.md). A clean-site install, restoration drill and end-to-end user acceptance for RC8 must be verified on the target VM before production rollout.
 
 ## Historical baseline notes
 

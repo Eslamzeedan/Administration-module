@@ -17,6 +17,8 @@ SPECS = {
 }
 
 def authorized(doc):
+    if doc.doctype == ERRAND and doc.status == "Approved":
+        return runner.is_admin()
     if doc.requested_by == frappe.session.user:
         return False
     if doc.doctype == TRIP:
@@ -47,6 +49,8 @@ def queue(view, offset=0):
             if kind==BOOKING or (kind==TRIP and not is_admin()):
                 continue
             filters={"status":"Requested" if kind==TRIP else "Pending Approval",owner:["!=",user]}
+            if kind == ERRAND and runner.is_admin():
+                filters = {"status": ["in", ["Pending Approval", "Approved"]]}
         else:
             if kind not in (ERRAND,TRIP):
                 continue
@@ -68,6 +72,8 @@ def queue(view, offset=0):
                     continue
                 doc.apply_fieldlevel_read_permissions()
                 row=row_for(doc)
+                if view == "pending" and kind == ERRAND:
+                    row["can_dispatch"] = runner.is_admin()
                 rows.append((row["date"] if view=="today" else str(doc.modified),kind,doc.name,row))
                 accepted+=1
                 if accepted>=offset+21:
