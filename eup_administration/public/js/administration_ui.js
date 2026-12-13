@@ -100,7 +100,7 @@ frappe.provide("eup_administration.ui");
         const current = typeof frappe.get_route === "function" ? frappe.get_route() : [];
         const route = Array.isArray(current) ? current : [];
         document.body.classList.toggle("adm-workspace", route.some(part =>
-            /^ADM |^adm-|^administration/.test(String(part))));
+            /^(ADM |adm-|administration(?:-|$)|eup[ -]administration(?:[ -]|$))/i.test(String(part))));
     };
     if (typeof $ !== "undefined") $(function() {
         scoped();

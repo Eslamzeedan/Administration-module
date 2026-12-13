@@ -5,7 +5,7 @@
   "app": "eup_administration",
   "module": "EuP Administration",
   "standard": 1,
-  "header_icon": "building-2",
+  "header_icon": "briefcase-business",
   "items": [
     {
       "label": "Command Center / Self Service",

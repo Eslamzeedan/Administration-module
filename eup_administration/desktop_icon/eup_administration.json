@@ -6,7 +6,7 @@
   "standard": 1,
   "hidden": 1,
   "parent_icon": "ERPNext",
-  "icon": "building-2",
+  "icon": "briefcase-business",
   "icon_type": "Link",
   "link_type": "Workspace Sidebar",
   "link_to": "EuP Administration",

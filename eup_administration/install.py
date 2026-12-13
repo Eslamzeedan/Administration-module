@@ -14,7 +14,8 @@ def ensure_roles():
 def setup():
     ensure_roles()
     from eup_administration.workspaces import ensure_workspaces
-    from eup_administration.navigation import configure
+    from eup_administration.navigation import configure, refresh_standard_icons
     ensure_workspaces()
     configure()
+    refresh_standard_icons()
     frappe.clear_cache()

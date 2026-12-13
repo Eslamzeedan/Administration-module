@@ -1,4 +1,4 @@
-# EuP Administration 4.0.0rc8
+# EuP Administration 4.0.0
 
 Fleet, meetings, runner services, supplies and administrative workflows for EuP Egypt on Frappe and ERPNext v16. This branch includes the staging mobile service APIs. Includes runner assignment and the assigned-errands lists for today, upcoming and in-progress work.
 
@@ -16,12 +16,16 @@ From the bench directory, verify that Frappe and ERPNext are both v16 and that E
 SITE=your-site.example
 bench version
 bench --site "$SITE" list-apps
-bench get-app --branch release/administration-v4-rc8 eup_administration https://github.com/Eslamzeedan/Administration-module.git
+bench get-app --branch release/administration-v4.0.0 eup_administration https://github.com/Eslamzeedan/Administration-module.git
 bench --site "$SITE" backup --with-files
 bench --site "$SITE" install-app eup_administration
+bench --site "$SITE" set-config adm_single_navigation 1
+bench --site "$SITE" migrate
 bench build --app eup_administration
 bench --site "$SITE" list-apps
 ```
+
+The single-navigation setting shows one Administration icon and hides legacy entries while preserving Workspace records. Without it, fresh sites may display both v2 and v3.
 
 For a fresh site with ERPNext already downloaded into the bench, install ERPNext first using `bench --site "$SITE" install-app erpnext`. After installation, sign in to Desk, open the Administration workspace and verify a trip request and a meeting booking using a test employee. Assign roles and link the requesting user to an Employee before testing. Verify that only the assigned driver can start and finish a trip.
 
@@ -33,7 +37,7 @@ For rollback, put the site in maintenance mode and restore matching prior app re
 
 ## Release verification
 
-The staging source for this release passed 249 Python unit tests and 36 frontend tests. The RC6 historical integration results are recorded in [RC6 acceptance](RC6_ACCEPTANCE.md). A clean-site install, restoration drill and end-to-end user acceptance for RC8 must be verified on the target VM before production rollout.
+The staging source for this release passed 249 Python unit tests and 36 frontend tests. A fresh installation and repeat migration passed on an isolated database. We verified the single navigation option, upgraded the existing staging site, and tested Android 1.11 sign-in, inbox and assigned errand details on an emulator. The RC6 historical integration results are recorded in [RC6 acceptance](RC6_ACCEPTANCE.md). A clean-site install, restoration drill and end-to-end user acceptance for 4.0.0 must be verified on the target VM before production rollout.
 
 ## Historical baseline notes
 

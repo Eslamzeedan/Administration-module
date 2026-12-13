@@ -7,6 +7,14 @@ APP = 'eup_administration'
 TITLE = 'EuP Administration'
 
 
+def refresh_standard_icons():
+    # Only replace the old default on this app's own records.
+    for doctype, field in (("Desktop Icon", "icon"), ("Workspace Sidebar", "header_icon")):
+        filters = {"app": APP, "standard": 1, "name": ["in", [TITLE, TITLE + " v3"]], field: "building-2"}
+        for name in frappe.get_all(doctype, filters=filters, pluck="name"):
+            frappe.db.set_value(doctype, name, field, "briefcase-business", update_modified=False)
+
+
 def configure():
     if not frappe.conf.get('adm_single_navigation'):
         return
