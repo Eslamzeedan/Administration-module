@@ -8,325 +8,379 @@
   "header_icon": "briefcase-business",
   "items": [
     {
-      "label": "Command Center / Self Service",
+      "label": "Command Center",
       "type": "Link",
       "link_type": "Page",
       "link_to": "administration-command-center",
-      "child": 0
+      "child": 0,
+      "icon": "layout-dashboard"
     },
     {
-      "label": "Home",
+      "label": "Overview",
       "type": "Link",
       "link_type": "Page",
       "link_to": "administration-v3",
-      "child": 0
+      "child": 0,
+      "icon": "chart-column"
     },
     {
-      "label": "Services",
+      "label": "Requests",
       "type": "Section Break",
       "child": 0,
       "collapsible": 1,
       "keep_closed": 0,
-      "icon": "clipboard-list"
+      "icon": "inbox",
+      "indent": 1
+    },
+    {
+      "label": "My Requests",
+      "type": "Link",
+      "link_type": "DocType",
+      "link_to": "ADM Request Registry",
+      "child": 1,
+      "icon": "files"
+    },
+    {
+      "label": "Approvals",
+      "type": "Link",
+      "link_type": "DocType",
+      "link_to": "ADM Approval Case",
+      "child": 1,
+      "icon": "circle-check"
     },
     {
       "label": "General Services",
       "type": "Link",
       "link_type": "DocType",
       "link_to": "ADM General Service Request",
-      "child": 1
+      "child": 1,
+      "icon": "clipboard-list"
     },
     {
-      "label": "My Request Registry",
+      "label": "Admin Errands",
       "type": "Link",
       "link_type": "DocType",
-      "link_to": "ADM Request Registry",
-      "child": 1
-    },
-    {
-      "label": "Approval Cases",
-      "type": "Link",
-      "link_type": "DocType",
-      "link_to": "ADM Approval Case",
-      "child": 1
+      "link_to": "ADM Service Request",
+      "child": 1,
+      "icon": "briefcase-business"
     },
     {
       "label": "Fleet",
       "type": "Section Break",
       "child": 0,
       "collapsible": 1,
-      "keep_closed": 0,
-      "icon": "car-front"
-    },
-    {
-      "label": "Vehicles",
-      "type": "Link",
-      "link_type": "DocType",
-      "link_to": "ADM Vehicle",
-      "child": 1
+      "keep_closed": 1,
+      "icon": "car-front",
+      "indent": 1
     },
     {
       "label": "Trips",
       "type": "Link",
       "link_type": "DocType",
       "link_to": "ADM Trip",
-      "child": 1
+      "child": 1,
+      "icon": "route"
+    },
+    {
+      "label": "Vehicles",
+      "type": "Link",
+      "link_type": "DocType",
+      "link_to": "ADM Vehicle",
+      "child": 1,
+      "icon": "car"
     },
     {
       "label": "Drivers",
       "type": "Link",
       "link_type": "DocType",
       "link_to": "ADM Driver",
-      "child": 1
+      "child": 1,
+      "icon": "contact"
+    },
+    {
+      "label": "Driver Checks",
+      "type": "Link",
+      "link_type": "DocType",
+      "link_to": "ADM Driver Checklist",
+      "child": 1,
+      "icon": "list-checks"
     },
     {
       "label": "Fuel",
       "type": "Link",
       "link_type": "DocType",
       "link_to": "ADM Fuel Log",
-      "child": 1
+      "child": 1,
+      "icon": "fuel"
     },
     {
       "label": "Maintenance",
       "type": "Link",
       "link_type": "DocType",
       "link_to": "ADM Maintenance",
-      "child": 1
+      "child": 1,
+      "icon": "wrench"
     },
     {
-      "label": "Vehicle Documents",
+      "label": "Vehicle Files",
       "type": "Link",
       "link_type": "DocType",
       "link_to": "ADM Vehicle Document",
-      "child": 1
+      "child": 1,
+      "icon": "file-text"
     },
     {
       "label": "Vehicle Incidents",
       "type": "Link",
       "link_type": "DocType",
       "link_to": "ADM Vehicle Incident",
-      "child": 1
+      "child": 1,
+      "icon": "triangle-alert"
     },
     {
       "label": "Meetings",
       "type": "Section Break",
       "child": 0,
       "collapsible": 1,
-      "keep_closed": 0,
-      "icon": "calendar-days"
+      "keep_closed": 1,
+      "icon": "calendar-days",
+      "indent": 1
     },
     {
-      "label": "Meeting Rooms",
+      "label": "Rooms",
       "type": "Link",
       "link_type": "DocType",
       "link_to": "ADM Meeting Room",
-      "child": 1
+      "child": 1,
+      "icon": "door-open"
     },
     {
-      "label": "Meeting Bookings",
+      "label": "Bookings",
       "type": "Link",
       "link_type": "DocType",
       "link_to": "ADM Meeting Booking",
-      "child": 1
+      "child": 1,
+      "icon": "calendar-check"
     },
     {
-      "label": "Meeting Check-ins",
+      "label": "Check-ins",
       "type": "Link",
       "link_type": "DocType",
       "link_to": "ADM Meeting Checkin",
-      "child": 1
-    },
-    {
-      "label": "Runner",
-      "type": "Section Break",
-      "child": 0,
-      "collapsible": 1,
-      "keep_closed": 0,
-      "icon": "footprints"
-    },
-    {
-      "label": "Runner Requests",
-      "type": "Link",
-      "link_type": "DocType",
-      "link_to": "ADM Service Request",
-      "child": 1
+      "child": 1,
+      "icon": "scan-line"
     },
     {
       "label": "Inventory",
       "type": "Section Break",
       "child": 0,
       "collapsible": 1,
-      "keep_closed": 0,
-      "icon": "package"
+      "keep_closed": 1,
+      "icon": "boxes",
+      "indent": 1
     },
     {
       "label": "Supply Requests",
       "type": "Link",
       "link_type": "DocType",
       "link_to": "ADM Supply Request",
-      "child": 1
+      "child": 1,
+      "icon": "package"
     },
     {
-      "label": "Consumable Items",
+      "label": "Items",
       "type": "Link",
       "link_type": "DocType",
       "link_to": "ADM Consumable Item",
-      "child": 1
+      "child": 1,
+      "icon": "box"
     },
     {
-      "label": "Admin Stores",
+      "label": "Stores",
       "type": "Link",
       "link_type": "DocType",
       "link_to": "ADM Consumable Location",
-      "child": 1
+      "child": 1,
+      "icon": "warehouse"
     },
     {
-      "label": "Stock Movements",
+      "label": "Movements",
       "type": "Link",
       "link_type": "DocType",
       "link_to": "ADM Consumable Transaction",
-      "child": 1
+      "child": 1,
+      "icon": "arrow-right-left"
     },
     {
       "label": "Stock Counts",
       "type": "Link",
       "link_type": "DocType",
       "link_to": "ADM Stock Count",
-      "child": 1
+      "child": 1,
+      "icon": "clipboard-check"
     },
     {
       "label": "Custody",
       "type": "Link",
       "link_type": "DocType",
       "link_to": "ADM Admin Custody",
-      "child": 1
+      "child": 1,
+      "icon": "shield-check"
     },
     {
-      "label": "Custody Handover",
+      "label": "Handovers",
       "type": "Link",
       "link_type": "DocType",
       "link_to": "ADM Custody Handover",
-      "child": 1
+      "child": 1,
+      "icon": "handshake"
+    },
+    {
+      "label": "Facilities",
+      "type": "Section Break",
+      "child": 0,
+      "collapsible": 1,
+      "keep_closed": 1,
+      "icon": "building-2",
+      "indent": 1
+    },
+    {
+      "label": "Facility Tickets",
+      "type": "Link",
+      "link_type": "DocType",
+      "link_to": "ADM Facility Ticket",
+      "child": 1,
+      "icon": "ticket"
+    },
+    {
+      "label": "Preventive Plans",
+      "type": "Link",
+      "link_type": "DocType",
+      "link_to": "ADM Preventive Plan",
+      "child": 1,
+      "icon": "calendar-clock"
+    },
+    {
+      "label": "Equipment",
+      "type": "Link",
+      "link_type": "DocType",
+      "link_to": "ADM Shared Equipment",
+      "child": 1,
+      "icon": "monitor"
+    },
+    {
+      "label": "Reservations",
+      "type": "Link",
+      "link_type": "DocType",
+      "link_to": "ADM Equipment Booking",
+      "child": 1,
+      "icon": "calendar-check"
+    },
+    {
+      "label": "Incidents",
+      "type": "Link",
+      "link_type": "DocType",
+      "link_to": "ADM Operational Incident",
+      "child": 1,
+      "icon": "triangle-alert"
+    },
+    {
+      "label": "Operations",
+      "type": "Section Break",
+      "child": 0,
+      "collapsible": 1,
+      "keep_closed": 1,
+      "icon": "layers",
+      "indent": 1
+    },
+    {
+      "label": "Parcels",
+      "type": "Link",
+      "link_type": "DocType",
+      "link_to": "ADM Parcel",
+      "child": 1,
+      "icon": "package"
+    },
+    {
+      "label": "Contracts",
+      "type": "Link",
+      "link_type": "DocType",
+      "link_to": "ADM Contract Register",
+      "child": 1,
+      "icon": "file-text"
+    },
+    {
+      "label": "Recurring Tasks",
+      "type": "Link",
+      "link_type": "DocType",
+      "link_to": "ADM Recurring Task",
+      "child": 1,
+      "icon": "repeat"
+    },
+    {
+      "label": "Task Schedule",
+      "type": "Link",
+      "link_type": "DocType",
+      "link_to": "ADM Task Occurrence",
+      "child": 1,
+      "icon": "calendar-days"
+    },
+    {
+      "label": "Escalations",
+      "type": "Link",
+      "link_type": "DocType",
+      "link_to": "ADM SLA Escalation",
+      "child": 1,
+      "icon": "bell"
     },
     {
       "label": "Settings",
       "type": "Section Break",
       "child": 0,
       "collapsible": 1,
-      "keep_closed": 0,
-      "icon": "settings"
+      "keep_closed": 1,
+      "icon": "settings",
+      "indent": 1
     },
     {
-      "label": "Approval Policies",
+      "label": "Preferences",
+      "type": "Link",
+      "link_type": "DocType",
+      "link_to": "ADM Settings",
+      "child": 1,
+      "icon": "sliders-horizontal"
+    },
+    {
+      "label": "Workflows",
+      "type": "Link",
+      "link_type": "DocType",
+      "link_to": "ADM Workflow Policy",
+      "child": 1,
+      "icon": "workflow"
+    },
+    {
+      "label": "Approval Rules",
       "type": "Link",
       "link_type": "DocType",
       "link_to": "ADM Approval Policy",
-      "child": 1
+      "child": 1,
+      "icon": "list-checks"
     },
     {
-      "label": "Approval Delegations",
+      "label": "Delegations",
       "type": "Link",
       "link_type": "DocType",
       "link_to": "ADM Approval Delegation",
-      "child": 1
+      "child": 1,
+      "icon": "users"
     },
     {
       "label": "SLA Policies",
       "type": "Link",
       "link_type": "DocType",
       "link_to": "ADM SLA Policy",
-      "child": 1
-    },
-    {
-      "label": "ADM Settings",
-      "type": "Link",
-      "link_type": "DocType",
-      "link_to": "ADM Settings",
-      "child": 1
-    },
-    {
-      "label": "Administration Workflow Designer",
-      "type": "Link",
-      "link_type": "DocType",
-      "link_to": "ADM Workflow Policy",
-      "child": 0
-    },
-    {
-      "label": "Facility Ticket",
-      "type": "Link",
-      "link_type": "DocType",
-      "link_to": "ADM Facility Ticket",
-      "child": 0
-    },
-    {
-      "label": "Driver Checklist",
-      "type": "Link",
-      "link_type": "DocType",
-      "link_to": "ADM Driver Checklist",
-      "child": 0
-    },
-    {
-      "label": "Preventive Plan",
-      "type": "Link",
-      "link_type": "DocType",
-      "link_to": "ADM Preventive Plan",
-      "child": 0
-    },
-    {
-      "label": "Parcel",
-      "type": "Link",
-      "link_type": "DocType",
-      "link_to": "ADM Parcel",
-      "child": 0
-    },
-    {
-      "label": "Equipment Booking",
-      "type": "Link",
-      "link_type": "DocType",
-      "link_to": "ADM Equipment Booking",
-      "child": 0
-    },
-    {
-      "label": "Contract Register",
-      "type": "Link",
-      "link_type": "DocType",
-      "link_to": "ADM Contract Register",
-      "child": 0
-    },
-    {
-      "label": "Operational Incident",
-      "type": "Link",
-      "link_type": "DocType",
-      "link_to": "ADM Operational Incident",
-      "child": 0
-    },
-    {
-      "label": "Recurring Task",
-      "type": "Link",
-      "link_type": "DocType",
-      "link_to": "ADM Recurring Task",
-      "child": 0
-    },
-    {
-      "label": "Task Occurrence",
-      "type": "Link",
-      "link_type": "DocType",
-      "link_to": "ADM Task Occurrence",
-      "child": 0
-    },
-    {
-      "label": "Shared Equipment",
-      "type": "Link",
-      "link_type": "DocType",
-      "link_to": "ADM Shared Equipment",
-      "child": 0
-    },
-    {
-      "label": "SLA Escalation",
-      "type": "Link",
-      "link_type": "DocType",
-      "link_to": "ADM SLA Escalation",
-      "child": 0
+      "child": 1,
+      "icon": "timer"
     }
   ]
 }

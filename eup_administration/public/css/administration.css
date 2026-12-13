@@ -174,3 +174,39 @@ button.adm-metric:hover{border-color:var(--adm-accent);background:var(--adm-soft
         grid-template-columns: repeat(auto-fit, minmax(min(128px, 100%), 1fr));
     }
 }
+
+/* EuP sidebar */
+.body-sidebar:has(a[href*="administration-command-center"]) {
+    .sidebar-header .header-title {
+        font-size: 13px;
+        font-weight: 650;
+        white-space: normal;
+        line-height: 1.35;
+        height: auto;
+    }
+    .sidebar-header .header-subtitle {
+        display: none;
+    }
+    .sidebar-header .header-logo {
+        background: url("/assets/eup_administration/icons/desktop_icons/solid/eup_administration.svg") center / contain no-repeat;
+        width: 32px;
+        height: 32px;
+    }
+    .header-logo > * { visibility: hidden; }
+    .section-item > .standard-sidebar-item {
+        margin-block-start: 5px;
+        font-weight: 600;
+    }
+    .sidebar-item-container .standard-sidebar-item.active-sidebar {
+        background: var(--adm-soft, #fff1ef);
+        box-shadow: inset 3px 0 #bb2923;
+    }
+    .sidebar-item-container .standard-sidebar-item.active-sidebar .sidebar-item-label {
+        color: var(--adm-accent, #aa251e);
+        font-weight: 600;
+    }
+    .section-item > .standard-sidebar-item .item-anchor .sidebar-item-icon svg {
+        color: var(--adm-accent, #aa251e) !important;
+        --icon-stroke: currentColor;
+    }
+}
