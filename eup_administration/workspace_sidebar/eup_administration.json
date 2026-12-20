@@ -19,7 +19,7 @@
       "label": "Overview",
       "type": "Link",
       "link_type": "Page",
-      "link_to": "administration-v3",
+      "link_to": "administration-overview",
       "child": 0,
       "icon": "chart-column"
     },

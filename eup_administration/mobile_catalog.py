@@ -65,6 +65,9 @@ def catalog():
         if frappe.has_permission(row.ref_doctype, "report") and frappe.get_doc("Report", row.name).is_permitted():
             result.append(entry("Report", row.name))
     for name in frappe.get_all("Page", filters=dict(module=MODULE), pluck="name", order_by="name"):
+        # Existing Android clients use the administration-v3 alias.
+        if name == "administration-overview":
+            continue
         if frappe.get_doc("Page", name).is_permitted():
             result.append(entry("Page", name))
     return result

@@ -9,7 +9,7 @@ frappe.pages["administration-dashboard"].on_page_load = function(wrapper) {
     const tools = $('<div class="adm-toolbar"></div>').appendTo(root);
     ui.action(tools,__("Trips"),()=>ui.open("ADM Trip"));
     ui.action(tools,__("Meeting bookings"),()=>ui.open("ADM Meeting Booking"));
-    ui.action(tools,__("Administration home"),()=>frappe.set_route("administration-v3"));
+    ui.action(tools,__("Administration home"),()=>frappe.set_route("administration-overview"));
     const body = $("<div></div>").appendTo(root);
     let generation = 0;
     async function load() {
