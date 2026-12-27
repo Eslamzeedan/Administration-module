@@ -1,5 +1,6 @@
 """Authenticated employee portal. Identity always comes from the session."""
 import frappe
+from eup_administration import department_routing as route
 from eup_administration.v3.security import active_employee
 from eup_administration.v4.workflow import start
 from eup_administration.v4.dashboard import command_center
@@ -40,5 +41,10 @@ def create_request(doctype, values, policy_name):
         frappe.throw("Unsupported self-service request fields")
     doc = frappe.get_doc({"doctype": doctype, **values, "company": employee.company,
                           "department": employee.department}).insert()
-    start(doc.doctype, doc.name, policy_name)
+    info = start(doc.doctype, doc.name, policy_name)
+    if route.policy(doc) is not None:
+        from eup_administration.v4.workflow import submit_action, transition
+        action = submit_action(doc, policy_name)
+        if action:  # Otherwise the policy leaves the first step to another role.
+            transition(doc.doctype, doc.name, action, info["revision"])
     return {"doctype": doc.doctype, "name": doc.name}

@@ -34,6 +34,17 @@ public final class Lang extends Application {
             case "Car request rejected":return Work.t("تم رفض طلب السيارة",value);
             case "Supply request approved":return Work.t("تمت الموافقة على طلب المستلزمات",value);
             case "Supply request rejected":return Work.t("تم رفض طلب المستلزمات",value);
+            case "Car request cancelled":return Work.t("تم إلغاء طلب السيارة",value);
+            case "Supply request awaiting approval":return Work.t("طلب مستلزمات بانتظار الموافقة",value);
+            case "Supply request awaiting issue":return Work.t("طلب مستلزمات بانتظار الصرف",value);
+            case "Supplies issued":return Work.t("تم صرف المستلزمات",value);
+            case "Service request awaiting approval":return Work.t("طلب خدمة بانتظار الموافقة",value);
+            case "Service request awaiting assignment":return Work.t("طلب خدمة بانتظار الإسناد",value);
+            case "Service request approved":return Work.t("تمت الموافقة على طلب الخدمة",value);
+            case "Service request rejected":return Work.t("تم رفض طلب الخدمة",value);
+            case "A service request was assigned to you":return Work.t("تم إسناد طلب خدمة إليك",value);
+            case "Service request completed":return Work.t("اكتمل طلب الخدمة",value);
+            case "Service request overdue":return Work.t("طلب خدمة تجاوز الموعد المحدد",value);
             case "الطلبات والموافقات": return s(R.string.ui_requests_and_approvals);
             case "الأسطول والنقل": return s(R.string.ui_fleet_and_transport);
             case "الاجتماعات والحجوزات": return s(R.string.ui_meetings_and_bookings);
@@ -46,6 +57,12 @@ public final class Lang extends Application {
             case "مشوار مندوب بانتظار موافقتك": return s(R.string.ui_an_errand_is_waiting_for_your_approval);
             case "تمت الموافقة على مشوار المندوب": return s(R.string.ui_your_errand_was_approved);
             case "تم رفض مشوار المندوب": return s(R.string.ui_your_errand_was_rejected);
+            case "مشوار مندوب بانتظار الإسناد": return Work.t(value,"An errand is waiting for a runner");
+            case "اكتمل مشوار المندوب وينتظر التحقق": return Work.t(value,"A completed errand is waiting for your verification");
+            case "اكتمل مشوار المندوب": return Work.t(value,"Your errand was completed");
+            case "تم إغلاق مشوار المندوب": return Work.t(value,"Your errand was closed");
+            case "تم نقل المشوار إلى مندوب آخر": return Work.t(value,"The errand was handed to another runner");
+            case "تم إلغاء مشوار المندوب": return Work.t(value,"An errand was cancelled");
             default:return value;
         }
     }

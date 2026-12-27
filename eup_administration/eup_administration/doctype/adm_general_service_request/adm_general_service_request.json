@@ -135,6 +135,10 @@
     {
       "role": "Administration Coordinator",
       "read": 1
+    },
+    {
+      "role": "Administration Department Approver",
+      "read": 1
     }
   ]
 }

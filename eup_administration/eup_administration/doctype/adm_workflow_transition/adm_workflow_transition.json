@@ -11,7 +11,9 @@
     "to_state",
     "allowed_role",
     "conditions",
-    "approval_required"
+    "approval_required",
+    "submit_on_create",
+    "requires_operator"
   ],
   "fields": [
     {
@@ -51,6 +53,18 @@
       "fieldname": "approval_required",
       "label": "Approval Required",
       "fieldtype": "Check"
+    },
+    {
+      "fieldname": "submit_on_create",
+      "label": "Submit On Create",
+      "fieldtype": "Check",
+      "description": "Run this action when the employee portal creates a request in a routed department. Without it, an action named Review is used."
+    },
+    {
+      "fieldname": "requires_operator",
+      "label": "Requires Operator",
+      "fieldtype": "Check",
+      "description": "In a routed department, only the assigned operator or an in-scope manager may run this action. An action named Complete always requires it."
     }
   ],
   "permissions": [],

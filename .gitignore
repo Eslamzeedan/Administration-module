@@ -3,3 +3,14 @@ __pycache__/
 .venv/
 *.egg-info/
 .pytest_cache/
+
+# Private Android build inputs and local outputs
+google-services.json
+local.properties
+.gradle/
+**/build/
+*.keystore
+*.jks
+
+*.apk
+*.idsig

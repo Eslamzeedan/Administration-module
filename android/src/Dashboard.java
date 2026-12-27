@@ -20,25 +20,59 @@ final class Dashboard {
         fade.setBackground(new GradientDrawable(Lang.arabic()?GradientDrawable.Orientation.LEFT_RIGHT:GradientDrawable.Orientation.RIGHT_LEFT,new int[]{0x0023292f,0xff23292f}));
         hero.addView(fade,new FrameLayout.LayoutParams(ui.dp(134),-1,Gravity.END));
         LinearLayout content=ui.col();ui.pad(content,18);hero.addView(content);
-        ui.label(content,Lang.s(R.string.ui_employee_hub),26,-1,true);
-        ui.label(content,Lang.s(R.string.ui_eup_egypt_services),15,0xffd5dbe0,false);
-        ui.gap(content,12);
-        Button all=ui.button(content,Lang.s(R.string.ui_all_services),()->ui.show(2),true);
-        all.setLayoutParams(new LinearLayout.LayoutParams(-2,-2));
-        ui.gap(ui.body,18);ui.label(ui.body,Lang.s(R.string.ui_quick_requests),19,ui.ink,true);ui.gap(ui.body,8);
-        LinearLayout quick=new LinearLayout(ui);ui.body.addView(quick);
-        tile(quick,Lang.s(R.string.ui_runner_errands),R.drawable.ic_box,4);
-        quick.addView(new View(ui),ui.dp(8),1);
-        tile(quick,Lang.s(R.string.ui_my_trips),R.drawable.ic_car,1);
-        ui.gap(ui.body,8);ui.button(ui.body,Work.t("حجز قاعة اجتماعات","Book a meeting room"),()->ui.show(10),false);
-        ui.button(ui.body,Supplies.title(),()->ui.show(11),false);
+        ui.label(content,ui.isRunner?Work.t("مركز المندوب","Runner desk"):Lang.s(R.string.ui_employee_hub),23,-1,true);
+        ui.gap(content,8);
+        Button all=ui.button(content,Work.t("بحث في كل الخدمات","Search all services"),()->ui.show(2),false);
+        all.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
+        all.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_search,0,0,0);
+        all.setCompoundDrawablePadding(ui.dp(8));
+        if(ui.noServices()){
+            ui.gap(ui.body,16);
+            LinearLayout info=ui.card();
+            ui.label(info,Work.t("لا توجد خدمات متاحة","No services available"),19,ui.ink,true);
+            ui.gap(info,6);
+            ui.label(info,Work.t("تم تسجيل الدخول. راجع مسؤول النظام للتأكد من دورك في الإدارة، ثم اضغط تحديث الصلاحيات.","Signed in. Ask your administrator to check your Administration role, then reload access."),15,ui.muted,false);
+            ui.gap(info,10);
+            ui.button(info,Work.t("تحديث الصلاحيات","Reload access"),ui::refreshAccess,true);
+            return;
+        }
+        if(ui.isRunner){
+            ui.gap(ui.body,12);
+            ui.button(ui.body,Work.t("مشاويري المسندة","My assigned errands"),()->ui.show(12),true);
+        }else if(ui.runnerUnavailable){
+            ui.button(ui.body,Work.t("تعذّر تحميل مهام المندوب · إعادة المحاولة","Retry loading runner access"),ui::refreshAccess,false);
+        }
+        new Catalog(ui).favorites(ui.servicesList);
+        boolean car=ui.canCreate(Work.TRIP), errand=ui.canCreate(Work.ERRAND);
+        boolean meeting=ui.canCreate("ADM Meeting Booking"), supply=ui.canCreate(Work.SUPPLY);
+        if(car||errand||meeting||supply){
+            ui.gap(ui.body,12);
+            ui.label(ui.body,Work.t("طلب جديد","New request"),18,ui.ink,true);
+            ui.gap(ui.body,8);
+            LinearLayout line=null;
+            int count=0;
+            for(int dest:new int[]{13,14,10,11}){
+                if((dest==13&&!car)||(dest==14&&!errand)||(dest==10&&!meeting)||(dest==11&&!supply))continue;
+                if(count++%2==0 || ui.getResources().getConfiguration().fontScale>1.25f){
+                    if(line!=null)ui.gap(ui.body,8);
+                    line=new LinearLayout(ui);
+                    ui.body.addView(line,new LinearLayout.LayoutParams(-1,-2));
+                }else line.addView(new View(ui),ui.dp(8),1);
+                switch(dest){
+                    case 13:tile(line,Work.t("طلب سيارة","Request a car"),R.drawable.ic_car,dest);break;
+                    case 14:tile(line,Work.t("مشوار إداري","New errand"),R.drawable.ic_employee,dest);break;
+                    case 10:tile(line,Work.t("حجز قاعة","Book a room"),R.drawable.ic_calendar,dest);break;
+                    case 11:tile(line,Work.t("مستلزمات","Supplies"),R.drawable.ic_box,dest);break;
+                }
+            }
+        }
         ui.gap(ui.body,16);ui.label(ui.body,Lang.s(R.string.ui_follow_up),19,ui.ink,true);ui.gap(ui.body,8);
         LinearLayout rows=ui.col();rows.setBackground(ui.panel());ui.body.addView(rows);
         item(rows,Work.title("pending"),R.drawable.ic_check,7);
         divider(rows);item(rows,Work.title("mine"),R.drawable.ic_grid,8);
-        divider(rows);item(rows,RunnerTasks.title(),R.drawable.ic_box,12);
+        if(ui.canRead(Work.ERRAND)){divider(rows);item(rows,Lang.s(R.string.ui_runner_errands),R.drawable.ic_box,4);}
         divider(rows);item(rows,Work.title("today"),R.drawable.ic_car,9);
-        divider(rows);item(rows,Lang.s(R.string.ui_employee_services),R.drawable.ic_employee,5);
+        if(ui.canRead("ADM Facility Ticket")||ui.canRead("ADM Parcel")||ui.canRead("ADM Equipment Booking")){divider(rows);item(rows,Lang.s(R.string.ui_employee_services),R.drawable.ic_employee,5);}
         divider(rows);item(rows,Lang.s(R.string.ui_notification_inbox),R.drawable.ic_bell,3);
     }
     void divider(LinearLayout parent){

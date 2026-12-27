@@ -10,6 +10,7 @@ frappe.ui.form.on('ADM Service Request', {
           ['approve','Approve','approve_request'],
           ['reject','Reject','reject_request'],
           ['assign','Assign Runner','assign_runner'],
+          ['reassign','Reassign Runner','reassign_runner'],
           ['start','Start Errand','start_errand'],
           ['add_ride','Add Careem Ride','add_careem_ride'],
           ['complete','Complete Errand','complete_errand'],
@@ -22,6 +23,14 @@ frappe.ui.form.on('ADM Service Request', {
             if (method === 'assign_runner') {
               frappe.prompt([{fieldname:'runner', label:'Runner User', fieldtype:'Link', options:'User', reqd:1}],
                 values => invoke(frm,method,values),__('Assign Runner'));
+            } else if (method === 'reassign_runner') {
+              frappe.prompt([
+                {fieldname:'runner', label:'Runner User', fieldtype:'Link', options:'User', reqd:1},
+                {fieldname:'reason', label:'Reason', fieldtype:'Small Text', reqd:1},
+              ], values => invoke(frm,method,values),__('Reassign Runner'));
+            } else if (method === 'cancel_request' && frm.doc.status === 'In Progress') {
+              frappe.prompt([{fieldname:'reason', label:'Reason', fieldtype:'Small Text', reqd:1}],
+                values => invoke(frm,method,values),__('Cancel Request'));
             } else if (method === 'reject_request') {
               frappe.prompt([{fieldname:'reason', label:'Rejection Reason', fieldtype:'Small Text', reqd:1}],
                 values => invoke(frm,method,values),__('Reject Request'));
@@ -37,6 +46,8 @@ frappe.ui.form.on('ADM Service Request', {
               ], values => invoke(frm,method,values),__('Add Careem Ride'));
             } else if (method === 'complete_errand') {
               frappe.prompt([
+                ...((frm.doc.rides || []).length ? [] : [{fieldtype:'HTML', options:
+                  `<p>${__('No Careem ride is recorded. The errand will finish with no transport cost.')}</p>`}]),
                 {fieldname:'proof',label:'Private Completion Proof',fieldtype:'Attach',reqd:1,
                  description:__('Upload as Private. The server rejects public files.')},
                 {fieldname:'notes',label:'Completion Notes',fieldtype:'Small Text',reqd:1},

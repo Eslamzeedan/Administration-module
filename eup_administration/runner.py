@@ -8,6 +8,7 @@ from contextvars import ContextVar
 from decimal import Decimal, InvalidOperation
 
 import frappe
+from eup_administration import department_routing as route
 from frappe.utils import get_datetime, now_datetime
 
 from eup_administration.permissions import is_admin
@@ -42,13 +43,15 @@ def employee_record(user=None):
 
 
 def approver_for(doc, user=None):
+    if route.policy(doc) is not None:
+        return route.can_approve(doc, user, APPROVER_ROLE, is_admin, {doc.assigned_runner})
     user = user or frappe.session.user
+    # Nobody decides their own request or their own runner work, managers included.
+    if user in {doc.requested_by, doc.assigned_runner}:
+        return False
     if is_admin(user):
         return True
     if APPROVER_ROLE not in roles(user):
-        return False
-    # Prevent users from approving their own requests or their own runner work.
-    if user in {doc.requested_by, doc.assigned_runner}:
         return False
     emp = employee_record(user)
     return bool(emp and emp.department and emp.department == doc.department and emp.company == doc.company)
@@ -58,6 +61,14 @@ def valid_runner(user):
     if not user or RUNNER_ROLE not in roles(user):
         return False
     return frappe.db.get_value('User', user, 'enabled') == 1
+
+
+def assignable(doc, user):
+    """An active runner of the same company who did not raise the request."""
+    if user == doc.requested_by or not valid_runner(user):
+        return False
+    emp = employee_record(user)
+    return bool(emp and emp.company == doc.company)
 
 
 def request_query(user=None):
@@ -107,11 +118,20 @@ def money(value, *, allow_zero=True):
 
 
 def private_file(url, request_name=None):
-    """Reject public and unrelated attachments, including guessed private File URLs."""
+    """Reject public and unrelated attachments, including guessed private File URLs.
+
+    Returns the checked File row so callers can attach exactly that row.
+    """
     if not url or not str(url).startswith('/private/files/'):
         frappe.throw('Upload a private file as the receipt/proof')
-    file = frappe.db.get_value('File', {'file_url': url},
-                               ['is_private', 'owner', 'attached_to_doctype', 'attached_to_name'], as_dict=True)
+    # Frappe stores identical images once, so several File rows may share this URL.
+    # Judge the row that belongs to this request before any other errand's copy.
+    files = frappe.get_all('File', filters={'file_url': url}, order_by='creation desc', limit_page_length=0,
+                           fields=['name', 'is_private', 'owner', 'attached_to_doctype', 'attached_to_name'])
+    user = frappe.session.user
+    file = next((f for f in files if f.attached_to_doctype == 'ADM Service Request'
+                 and f.attached_to_name == request_name), None) or next(
+           (f for f in files if not f.attached_to_doctype and f.owner == user), None) or (files[0] if files else None)
     if not file or not file.is_private:
         frappe.throw('File must exist and be private')
     if not is_admin() and file.owner != frappe.session.user:
@@ -120,6 +140,15 @@ def private_file(url, request_name=None):
     if file.attached_to_doctype and (file.attached_to_doctype != 'ADM Service Request'
                                     or file.attached_to_name != request_name):
         reject('Receipt belongs to another document')
+    return file
+
+
+def attach_receipt(file, request_name):
+    # Frappe links only parent Attach fields. A child-row receipt uploaded from a
+    # Desk prompt stays orphaned, so the approver could neither open nor verify it.
+    if not file.attached_to_doctype:
+        frappe.db.set_value('File', file.name, {'attached_to_doctype': 'ADM Service Request',
+                                                'attached_to_name': request_name})
 
 
 def ride_signature(doc):
@@ -241,11 +270,43 @@ def assign_runner(name, runner):
     if not is_admin():
         reject('Administration Manager required for dispatch')
     _require_status(doc, 'Approved')
-    if not valid_runner(runner):
-        frappe.throw('Runner must have Administration Runner role and an enabled User account')
+    _check_runner(doc, runner)
     doc.assigned_runner = runner
     doc.status = 'Assigned'
     return _save(doc)
+
+
+def _check_runner(doc, runner):
+    if not assignable(doc, runner):
+        frappe.throw('Runner must be another active employee of the same company with the '
+                     'Administration Runner role and an enabled User account')
+    route.require_scope(doc)
+    route.require_scope(doc, runner)
+
+
+def _reason(reason):
+    text = str(reason or '').strip()
+    if not text:
+        frappe.throw('A reason is required')
+    return text[:500]
+
+
+@frappe.whitelist(methods=['POST'])
+def reassign_runner(name, runner, reason):
+    """Hand an unfinished errand to another runner; recorded rides stay with it."""
+    doc = _load(name)
+    if not is_admin():
+        reject('Administration Manager required for dispatch')
+    _require_status(doc, 'Assigned', 'In Progress')
+    reason = _reason(reason)
+    if runner == doc.assigned_runner:
+        frappe.throw('Select a different runner')
+    _check_runner(doc, runner)
+    previous, doc.assigned_runner = doc.assigned_runner, runner
+    doc.status = 'Assigned'
+    result = _save(doc)
+    doc.add_comment('Info', f'Reassigned from {previous} to {runner}: {frappe.utils.escape_html(reason)}')
+    return result
 
 
 @frappe.whitelist(methods=['POST'])
@@ -253,7 +314,7 @@ def start_errand(name):
     doc = _load(name)
     _runner(doc)
     _require_status(doc, 'Assigned')
-    doc.started_at = now_datetime()
+    doc.started_at = doc.started_at or now_datetime()
     doc.status = 'In Progress'
     return _save(doc)
 
@@ -269,11 +330,12 @@ def add_careem_ride(name, pickup, dropoff, ridden_at, fare, receipt, booking_ref
         frappe.throw('Ride time is required')
     get_datetime(ridden_at)
     fare = money(fare)
-    private_file(receipt, doc.name)
+    file = private_file(receipt, doc.name)
     if booking_reference and any(r.booking_reference == booking_reference for r in doc.get('rides') or []):
         frappe.throw('Duplicate Careem booking reference')
     if len(doc.get('rides') or []) >= 20:
         frappe.throw('Maximum 20 Careem rides')
+    attach_receipt(file, doc.name)
     doc.append('rides', dict(pickup=str(pickup).strip(), dropoff=str(dropoff).strip(),
                              ridden_at=ridden_at, fare=float(fare), receipt=receipt,
                              booking_reference=str(booking_reference or '').strip()))
@@ -285,8 +347,6 @@ def complete_errand(name, proof, notes):
     doc = _load(name)
     _runner(doc)
     _require_status(doc, 'In Progress')
-    if not (doc.get('rides') or []):
-        frappe.throw('Record at least one Careem ride with its private receipt')
     if not str(notes or '').strip():
         frappe.throw('Completion notes required')
     private_file(proof, doc.name)
@@ -310,15 +370,22 @@ def close_errand(name):
 
 
 @frappe.whitelist(methods=['POST'])
-def cancel_request(name):
+def cancel_request(name, reason=None):
     doc = _load(name)
-    _require_status(doc, 'Draft', 'Pending Approval', 'Approved', 'Assigned')
-    if not is_admin():
-        _requester(doc)
+    _require_status(doc, 'Draft', 'Pending Approval', 'Approved', 'Assigned', 'In Progress')
+    if not route.may_manage(doc, is_admin):
+        if doc.requested_by != frappe.session.user or not roles() & REQUESTER_ROLES:
+            reject('Only the requester or an authorized manager can cancel this request')
         if doc.status not in {'Draft', 'Pending Approval'}:
             reject('Only Administration Manager can cancel an approved request')
+    started = doc.status == 'In Progress'
+    if started:
+        reason = _reason(reason)
     doc.status = 'Cancelled'
-    return _save(doc)
+    result = _save(doc)
+    if started:
+        doc.add_comment('Info', 'Cancelled after start: ' + frappe.utils.escape_html(reason))
+    return result
 
 
 @frappe.whitelist()
@@ -328,7 +395,9 @@ def capabilities(name):
     requester = is_admin() or (doc.requested_by == frappe.session.user and bool(roles() & REQUESTER_ROLES))
     approved = approver_for(doc)
     runner = doc.assigned_runner == frappe.session.user and valid_runner(frappe.session.user)
-    manager = is_admin()
+    manager = is_admin() and route.in_scope(doc)
+    requester_only = doc.requested_by == frappe.session.user and bool(roles() & REQUESTER_ROLES)
+    cancels = route.may_manage(doc, is_admin)
     return {'submit': doc.status == 'Draft' and requester,
             'approve': doc.status == 'Pending Approval' and approved,
             'assign': doc.status == 'Approved' and manager,
@@ -336,5 +405,7 @@ def capabilities(name):
             'complete': doc.status == 'In Progress' and runner,
             'add_ride': doc.status == 'In Progress' and runner,
             'reject': doc.status == 'Pending Approval' and approved,
-            'cancel': doc.status in {'Draft', 'Pending Approval'} and requester or (manager and doc.status in {'Approved','Assigned'}),
+            'reassign': doc.status in {'Assigned', 'In Progress'} and manager,
+            'cancel': (doc.status in {'Draft', 'Pending Approval'} and (requester_only or cancels)
+                       or cancels and doc.status in {'Approved', 'Assigned', 'In Progress'}),
             'close': doc.status == 'Completed' and approved}

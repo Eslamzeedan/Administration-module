@@ -1,0 +1,7 @@
+<network-security-config>
+  <base-config cleartextTrafficPermitted="false" />
+  <domain-config cleartextTrafficPermitted="false">
+    <domain includeSubdomains="false">erp.eup-cairo.local</domain>
+    <trust-anchors><certificates src="@raw/erp_public" /></trust-anchors>
+  </domain-config>
+</network-security-config>

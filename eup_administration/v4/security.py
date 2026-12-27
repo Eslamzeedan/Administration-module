@@ -31,7 +31,10 @@ def operation_permission(doc, user=None, ptype=None, permission_type=None, **kwa
         return True  # Role permissions still apply.
     visible = manager(doc.company, user) or user in (doc.requested_by, doc.assigned_to, doc.get("recipient"))
     if action in {"read", "select", "report", "print"}:
-        return visible
+        if visible or not doc.workflow_policy:
+            return visible
+        from eup_administration.v4.workflow import can_read
+        return can_read(doc, user)
     if action == "write":
         return visible and not doc.workflow_policy and (manager(doc.company, user) or doc.requested_by == user)
     return False

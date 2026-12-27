@@ -2,6 +2,7 @@
 from contextvars import ContextVar
 from contextlib import contextmanager
 import frappe
+from eup_administration import department_routing as route
 from frappe.utils import get_datetime, now_datetime
 from eup_administration.permissions import is_admin, active_driver
 from eup_administration.rules import reading, start_reading, trip_distance
@@ -41,7 +42,11 @@ def validate_trip(doc):
     old = doc.get_doc_before_save()
     if not old:
         doc.requested_by = frappe.session.user
+        company = frappe.db.get_value('Employee', {'user_id': doc.requested_by, 'status': 'Active'}, 'company')
+        if company and company != doc.company and not is_admin():
+            frappe.throw('Trip company must match the requester company', frappe.PermissionError)
         doc.department = frappe.db.get_value('Employee', {'user_id': doc.requested_by, 'status': 'Active', 'company': doc.company}, 'department')
+        route.require_department(doc)
         doc.status = 'Draft'
         for key in ('start_odometer', 'end_odometer', 'distance_km', 'duration_minutes'):
             doc.set(key, 0)
@@ -150,12 +155,29 @@ def assign_trip(name, vehicle, driver):
     doc = get_locked_trip(name)
     if doc.status != 'Requested':
         frappe.throw('Only requested trips can be assigned')
+    route.require_scope(doc)
+    if not route.fleet_match(doc, vehicle, driver):
+        frappe.throw("Vehicle or driver outside the department", frappe.PermissionError)
     doc.vehicle, doc.driver = vehicle, driver
     doc.status, doc.approved_by = 'Assigned', frappe.session.user
     return save_action(doc)
 
+def can_operate(doc):
+    return bool((doc.driver and doc.driver == active_driver()) or route.may_manage(doc, is_admin))
+
+def can_cancel(doc):
+    # The requester keeps this right even where a manager is limited to a department.
+    return doc.requested_by == frappe.session.user or route.may_manage(doc, is_admin)
+
+def plausible_jump(before, after):
+    """Stop an extra digit from becoming the vehicle's permanent reading."""
+    limit = frappe.utils.flt(frappe.conf.get('adm_max_odometer_jump')) or 5000
+    if after - (before or 0) > limit and not is_admin():
+        frappe.throw(f'Reading is more than {limit:g} km above the previous one. '
+                     'Check the digits or ask an Administration Manager to record it')
+
 def driver_check(doc):
-    if not is_admin() and (not doc.driver or doc.driver != active_driver()):
+    if not can_operate(doc):
         frappe.throw('Only the assigned driver can operate this trip', frappe.PermissionError)
 
 @frappe.whitelist(methods=['POST'])
@@ -167,6 +189,7 @@ def start_trip(name, odometer=None, gap_reason=None):
     lock('ADM Vehicle', doc.vehicle)
     lock('ADM Driver', doc.driver)
     current = validation(start_reading, odometer, frappe.db.get_value('ADM Vehicle', doc.vehicle, 'last_odometer', for_update=True), gap_reason)
+    plausible_jump(frappe.db.get_value('ADM Vehicle', doc.vehicle, 'last_odometer', for_update=True), current)
     doc.start_odometer, doc.gap_reason = current, gap_reason
     doc.actual_start, doc.status = now_datetime(), 'In Progress'
     result = save_action(doc)
@@ -186,6 +209,7 @@ def end_trip(name, odometer=None):
     current = validation(reading, odometer)
     if current < frappe.db.get_value('ADM Vehicle', doc.vehicle, 'last_odometer', for_update=True):
         frappe.throw('End reading cannot reduce the latest vehicle reading')
+    plausible_jump(doc.start_odometer, current)
     doc.distance_km = validation(trip_distance, doc.start_odometer, current)
     doc.end_odometer, doc.actual_end, doc.status = current, now_datetime(), 'Completed'
     doc.duration_minutes = (doc.actual_end - get_datetime(doc.actual_start)).total_seconds() / 60
@@ -196,7 +220,7 @@ def end_trip(name, odometer=None):
 @frappe.whitelist(methods=['POST'])
 def cancel_trip(name):
     doc = get_locked_trip(name)
-    if not is_admin() and doc.requested_by != frappe.session.user:
+    if not can_cancel(doc):
         frappe.throw('Only requester or manager can cancel', frappe.PermissionError)
     if doc.status not in ('Draft', 'Requested', 'Assigned'):
         frappe.throw('Active or completed trips cannot be cancelled')
@@ -256,6 +280,7 @@ def check_resources(doc, vehicle, driver):
 def reject_trip(name, reason):
     admin_only()
     doc = get_locked_trip(name)
+    route.require_scope(doc)
     if doc.status != 'Requested' or not str(reason or '').strip():
         frappe.throw('A requested trip and rejection reason are required')
     doc.status = 'Rejected'
@@ -268,5 +293,49 @@ def reject_trip(name, reason):
 def trip_capabilities(name):
     doc = frappe.get_doc('ADM Trip', name)
     doc.check_permission('read')
-    return {'manager': is_admin(), 'operate': bool(is_admin() or (doc.driver and doc.driver == active_driver())),
+    return {'manager': route.may_manage(doc, is_admin), 'operate': can_operate(doc),
             'requester': doc.requested_by == frappe.session.user}
+
+
+@frappe.whitelist(methods=['POST'])
+def correct_odometer(vehicle, odometer, reason):
+    """Manager correction of a mistyped reading, with the old and new values on record."""
+    admin_only()
+    if not str(reason or '').strip():
+        frappe.throw('A correction reason is required')
+    # Trips lock their own row before the vehicle; keep that order here.
+    latest = frappe.db.sql("""SELECT name FROM `tabADM Trip` WHERE vehicle=%s
+        AND status IN ('In Progress', 'Completed') ORDER BY actual_start DESC, name DESC LIMIT 1""", (vehicle,))
+    trip = get_locked_trip(latest[0][0]) if latest else None
+    lock('ADM Vehicle', vehicle)
+    doc = frappe.get_doc('ADM Vehicle', vehicle, for_update=True)
+    doc.check_permission('write')
+    current, previous = validation(reading, odometer), doc.last_odometer
+    if current == previous:
+        frappe.throw('The corrected reading equals the recorded reading')
+    if current < (doc.initial_odometer or 0):
+        frappe.throw('Reading cannot be below the initial vehicle reading')
+    if trip and trip.vehicle == vehicle:
+        # The wrong value came from the latest trip, so its distance changes with it.
+        if trip.status == 'In Progress' and trip.start_odometer == previous:
+            _correct_trip(trip, {'start_odometer': current}, reason)
+        elif trip.status == 'Completed' and trip.end_odometer == previous:
+            if current < trip.start_odometer:
+                frappe.throw(f'Reading cannot be below the start reading of {trip.name} ({trip.start_odometer:g})')
+            _correct_trip(trip, {'end_odometer': current,
+                                 'distance_km': validation(trip_distance, trip.start_odometer, current)}, reason)
+    frappe.db.set_value('ADM Vehicle', vehicle, 'last_odometer', current)
+    doc.add_comment('Info', _correction_note({'last_odometer': (previous, current)}, reason))
+    return {'vehicle': vehicle, 'previous': previous, 'last_odometer': current}
+
+
+def _correct_trip(trip, values, reason):
+    note = _correction_note({key: (trip.get(key), value) for key, value in values.items()}, reason)
+    # A document save would repeat the assignment checks against today's licences.
+    trip.db_set(values)
+    trip.add_comment('Info', note)
+
+
+def _correction_note(changes, reason):
+    text = ', '.join(f'{key}: from {old:g} to {new:g}' for key, (old, new) in changes.items())
+    return frappe.utils.escape_html(f'Odometer corrected. {text}. Reason: {str(reason).strip()[:500]}')

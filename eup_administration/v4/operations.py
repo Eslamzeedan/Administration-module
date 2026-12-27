@@ -44,6 +44,9 @@ class Operation(Document):
             if not employee or employee.company != self.company:
                 frappe.throw("Employee company mismatch")
             self.department = employee.department
+        if self.is_new() and not _internal.get():
+            from eup_administration.department_routing import require_department
+            require_department(self)
         if self.department:
             department_company = frappe.db.get_value("Department", self.department, "company")
             if department_company and department_company != self.company:
@@ -224,6 +227,13 @@ def assign_operator(doctype, name, assigned_to):
     doc = frappe.get_doc(doctype, name, for_update=True)
     if not manager(doc.company):
         frappe.throw("Company administration manager required", frappe.PermissionError)
+    from eup_administration import department_routing as route
+    route.require_scope(doc)
+    if route.policy(doc) is not None:
+        from eup_administration.v4.workflow import awaiting_operator
+        if not assigned_to or not awaiting_operator(doc):
+            frappe.throw("Approve before assignment", frappe.PermissionError)
+        route.require_scope(doc, assigned_to)
     doc.assigned_to = assigned_to
     save_internal(doc)  # Validates employee company and records the tracked field change.
     if doc.workflow_policy:
@@ -232,5 +242,8 @@ def assign_operator(doctype, name, assigned_to):
         run.revision += 1
         save_internal(run)
         _audit(doc, run, "Assign operator", run.current_state, run.current_state,
-               comment="Assigned to " + assigned_to)
+               comment=("Assigned to " + assigned_to) if assigned_to else "Assignment cleared")
+    if assigned_to:
+        from eup_administration.handoffs import notify
+        notify(doc, [assigned_to], "A service request was assigned to you")
     return {"assigned_to": doc.assigned_to}

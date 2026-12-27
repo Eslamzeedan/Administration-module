@@ -47,6 +47,7 @@ def main():
         raise SystemExit('Commit/clean the staging checkout first')
     for port in (8004, 18004):
         with socket.socket() as probe:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 probe.bind(('0.0.0.0', port))
             except OSError:

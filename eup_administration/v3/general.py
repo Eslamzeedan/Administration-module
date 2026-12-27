@@ -2,6 +2,7 @@
 from contextlib import contextmanager
 from contextvars import ContextVar
 import frappe
+from eup_administration import department_routing as route
 from frappe.utils import now_datetime, get_datetime
 from eup_administration.v3.security import active_employee, is_manager, roles, REQUESTER
 
@@ -29,6 +30,7 @@ def validate(doc):
             doc.department = employee.department
         elif not is_manager():
             frappe.throw("An active Employee linked to the login is required", frappe.PermissionError)
+        route.require_department(doc)
         doc.status = "Draft"
         if not doc.priority:
             doc.priority = "Normal"
@@ -85,6 +87,8 @@ def assign(name, assignee):
         frappe.throw("Assignee needs an Administration operational role")
     if not employee or employee.company != doc.company:
         frappe.throw("Assignee must be an active employee of the same company")
+    route.require_scope(doc)
+    route.require_scope(doc, assignee)
     doc.assigned_to = assignee
     doc.status = "Assigned"
     return write_action(doc)
@@ -116,7 +120,7 @@ def complete(name, notes):
 @frappe.whitelist(methods=["POST"])
 def close(name):
     doc = locked_request(name)
-    if doc.status != "Completed" or not (is_manager() or doc.requested_by == frappe.session.user):
+    if doc.status != "Completed" or not (route.may_manage(doc, is_manager) or doc.requested_by == frappe.session.user):
         frappe.throw("Requester or Administration Manager must verify completion", frappe.PermissionError)
     doc.status = "Closed"
     doc.closed_at = now_datetime()
@@ -128,7 +132,7 @@ def cancel(name):
     doc = locked_request(name)
     if doc.status not in {"Draft", "Pending Approval", "Approved"}:
         frappe.throw("Request cannot be cancelled in its current state")
-    if not (is_manager() or doc.requested_by == frappe.session.user):
+    if not (route.may_manage(doc, is_manager) or doc.requested_by == frappe.session.user):
         frappe.throw("Requester or Administration Manager required", frappe.PermissionError)
     doc.status = "Cancelled"
     from eup_administration.v3.approval import cancel_case

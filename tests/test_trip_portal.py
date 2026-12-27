@@ -44,6 +44,8 @@ class TripPortalTests(unittest.TestCase):
         stops.next_visit = lambda doc: next((r for r in doc.stops if not r.departed_at), None)
         services = types.ModuleType("eup_administration.services")
         services.request_trip = MagicMock()
+        services.can_operate = lambda doc: bool(doc.driver and doc.driver == permissions.active_driver())
+        services.can_cancel = lambda doc: doc.requested_by == self.fake.session.user
         self.services = services
         self.context = patch.dict(sys.modules, {"frappe": self.fake,
             "eup_administration.permissions": permissions, "eup_administration.v3.security": security,

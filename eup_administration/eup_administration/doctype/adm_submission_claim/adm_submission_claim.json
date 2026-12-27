@@ -1,0 +1,28 @@
+{
+  "doctype": "DocType",
+  "name": "ADM Submission Claim",
+  "module": "EuP Administration",
+  "engine": "InnoDB",
+  "field_order": [
+    "request_name",
+    "payload_digest"
+  ],
+  "fields": [
+    {
+      "fieldname": "request_name",
+      "label": "Request Name",
+      "fieldtype": "Data",
+      "read_only": 1
+    },
+    {
+      "fieldname": "payload_digest",
+      "label": "Payload Digest",
+      "fieldtype": "Data",
+      "length": 32,
+      "hidden": 1,
+      "read_only": 1
+    }
+  ],
+  "permissions": [],
+  "track_changes": 0
+}

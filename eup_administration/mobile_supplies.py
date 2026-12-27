@@ -2,7 +2,8 @@
 import frappe
 from frappe.utils import cint
 from eup_administration import consumables as stock
-from eup_administration import mobile_work
+from eup_administration import department_routing as route
+from eup_administration import mobile_work, submissions
 
 REQUEST = "ADM Supply Request"
 ITEM = "ADM Consumable Item"
@@ -22,7 +23,7 @@ def items():
 
 
 @frappe.whitelist(methods=["POST"])
-def submit(purpose, needed_by, lines):
+def submit(purpose, needed_by, lines, request_id=None):
     frappe.has_permission(REQUEST, "create", throw=True)
     lines=frappe.parse_json(lines) if isinstance(lines,str) else lines
     if not isinstance(lines,list) or not 1<=len(lines)<=stock.MAX_LINES or not str(purpose or "").strip():
@@ -33,8 +34,11 @@ def submit(purpose, needed_by, lines):
         if not isinstance(line,dict) or line.get("item") not in allowed:
             frappe.throw("Item unavailable")
         values.append({"item":line["item"], "requested_qty":float(stock.quantity(line.get("qty")))})
-    doc=frappe.get_doc(dict(doctype=REQUEST, purpose=purpose.strip(), needed_by=needed_by,items=values)).insert()
-    return stock.submit_supply_request(doc.name)
+    def create(token):
+        doc=frappe.get_doc(dict(doctype=REQUEST, purpose=purpose.strip(), needed_by=needed_by,items=values,
+                                client_request_id=token)).insert()
+        return stock.submit_supply_request(doc.name)
+    return submissions.once(REQUEST, request_id, [purpose.strip(), needed_by, values], create)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -47,7 +51,21 @@ def pending(offset=0):
 @frappe.whitelist(methods=["GET"])
 def waiting(offset=0):
     stock.require_store()
-    rows=frappe.get_list(REQUEST,filters={"status":["in",OPEN]},fields=["name","department","purpose","needed_by","status"],
+    filters={"status":["in",OPEN]}
+    if route.configured():
+        # List only departments whose issue action would accept this storekeeper.
+        user=frappe.session.user
+        emp=stock.employee_for()
+        own=emp.department if emp else None
+        routes=route.configured() if isinstance(route.configured(),dict) else {}
+        shared={d for d,rule in routes.items() if user in route.shared_staff(rule)}
+        if own in routes or not routes or route.unknown_departments():
+            filters.update(company=emp.company if emp else "",department=["in",sorted(({own}|shared)-{None})])
+        else:
+            closed=sorted(set(routes)-shared)
+            if closed:
+                filters["department"]=["not in",closed]
+    rows=frappe.get_list(REQUEST,filters=filters,fields=["name","department","purpose","needed_by","status"],
                         start=max(0,cint(offset)),page_length=21,order_by="needed_by asc, creation asc, name asc")
     return {"rows":rows[:20],"more":len(rows)>20}
 
@@ -57,7 +75,7 @@ def detail(name):
     doc=frappe.get_doc(REQUEST,name)
     doc.check_permission("read")
     doc.apply_fieldlevel_read_permissions()
-    store=stock.can_store() and doc.status in OPEN
+    store=stock.can_store() and doc.status in OPEN and route.in_scope(doc)
     lines=[]
     for r in doc.get("items") or []:
         lines.append(dict(name=r.name,item=r.item,requested=r.requested_qty,approved=r.approved_qty or 0,

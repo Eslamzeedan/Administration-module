@@ -74,12 +74,35 @@ final class Api {
                 try(OutputStream o=conn.getOutputStream()){o.write(body.toString().getBytes("UTF-8"));}
             }
             int status=conn.getResponseCode();
-            if(status<200 || status>=300)throw new IOException(status==401?Lang.s(R.string.ui_incorrect_credentials_or_expired_session):status==403?Lang.s(R.string.ui_your_account_does_not_have_permission):Lang.s(R.string.ui_request_failed)+status+")");
+            if(status<200 || status>=300)throw new IOException(failure(status,conn.getErrorStream()));
             if(cookies!=null)for(java.util.Map.Entry<String,java.util.List<String>> h:conn.getHeaderFields().entrySet())if("Set-Cookie".equalsIgnoreCase(h.getKey()))cookies.addAll(h.getValue());
-            StringBuilder result=new StringBuilder();
-            try(BufferedReader r=new BufferedReader(new InputStreamReader(conn.getInputStream(),"UTF-8"))){String line;while((line=r.readLine())!=null)result.append(line);}
-            return new JSONObject(result.toString());
+            return new JSONObject(read(conn.getInputStream()));
         }finally{conn.disconnect();}
+    }
+    private static String read(InputStream input)throws IOException{
+        StringBuilder result=new StringBuilder();
+        try(BufferedReader r=new BufferedReader(new InputStreamReader(input,"UTF-8"))){String line;while((line=r.readLine())!=null)result.append(line);}
+        return result.toString();
+    }
+    /** The server explains most refusals; without that text the user cannot correct the request. */
+    static String failure(int status,InputStream error){
+        if(status==401)return Lang.s(R.string.ui_incorrect_credentials_or_expired_session);
+        String reason="";
+        try{if(error!=null)reason=reason(read(error));}catch(IOException ignored){}
+        if(!reason.isEmpty())return reason;
+        return status==403?Lang.s(R.string.ui_your_account_does_not_have_permission):Lang.s(R.string.ui_request_failed)+status+")";
+    }
+    static String reason(String body){
+        try{
+            JSONArray messages=new JSONArray(new JSONObject(body).optString("_server_messages","[]"));
+            for(int i=0;i<messages.length();i++){
+                String raw=messages.optString(i),text=raw;
+                try{text=new JSONObject(raw).optString("message");}catch(JSONException plain){}
+                text=android.text.Html.fromHtml(text,0).toString().trim();
+                if(!text.isEmpty())return text.length()>400?text.substring(0,400)+"…":text;
+            }
+        }catch(JSONException ignored){}
+        return "";
     }
     static void login(Context c,String site,String user,String password)throws Exception{
         java.util.List<String> cookies=new java.util.ArrayList<>();

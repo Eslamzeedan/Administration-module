@@ -13,7 +13,7 @@ final class Errands {
 
     void list(int offset) {
         ui.frame(Lang.s(R.string.ui_runner_errands),true);
-        ui.button(ui.body,Lang.s(R.string.ui_request_an_errand),this::form,true);
+        if(ui.canCreate(Work.ERRAND))ui.button(ui.body,Lang.s(R.string.ui_request_an_errand),this::form,true);
         ui.call(()->{
             String user=Api.prefs(ui).getString("user","");
             String filters=new JSONArray().put(new JSONArray().put("requested_by").put("=").put(user)).toString();
@@ -60,7 +60,8 @@ final class Errands {
         spinner.setAdapter(new ArrayAdapter<String>(ui,android.R.layout.simple_spinner_dropdown_item,options));
         card.addView(spinner);return spinner;
     }
-    private void form(){
+    void form(){
+        String requestId=java.util.UUID.randomUUID().toString();
         ui.frame(Lang.s(R.string.ui_request_an_errand),true);
         LinearLayout card=ui.card();
         Spinner type=choices(card,Lang.s(R.string.ui_errand_type),LABELS);
@@ -78,18 +79,16 @@ final class Errands {
             ui.call(()->{
                 JSONObject doc=new JSONObject().put("request_type",kind).put("purpose",why).put("service_location",where)
                     .put("priority",urgency).put("needed_by",date[0]);
-                return Api.resource(ui,RESOURCE,doc).getJSONObject("data").getString("name");
-            },id->{
-                String name=(String)id;
-                ui.frame(Lang.s(R.string.ui_errand)+name,true);
-                ui.label(ui.card(),Lang.s(R.string.ui_request_saved_track_it_in_runner_errands),16,ui.ink,false);
-                ui.button(ui.body,Lang.s(R.string.ui_view_my_errands),()->list(0),false);
-                submit(name);
-            });
+                return Api.method(ui,"eup_administration.mobile_errands.create",new JSONObject().put("values",doc)
+                    .put("request_id",requestId)).getJSONObject("message").getString("name");
+            },id->submitted((String)id));
         },true);
     }
     private void submit(String name){
         ui.call(()->Api.method(ui,"eup_administration.runner.submit_request",new JSONObject().put("name",name)),
-            result->{list(0);Toast.makeText(ui,Lang.s(R.string.ui_submitted)+name+Lang.s(R.string.ui__for_approval),Toast.LENGTH_LONG).show();});
+            result->submitted(name));
+    }
+    private void submitted(String name){
+        list(0);Toast.makeText(ui,Lang.s(R.string.ui_submitted)+name+Lang.s(R.string.ui__for_approval),Toast.LENGTH_LONG).show();
     }
 }

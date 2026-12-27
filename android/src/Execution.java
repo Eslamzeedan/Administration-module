@@ -39,7 +39,7 @@ final class Execution {
                 if(r.optBoolean("assigned")&&"Assigned".equals(r.optString("status")))ui.button(c,t("بدء المشوار","Start errand"),()->ui.call(()->Api.method(ui,"eup_administration.runner.start_errand",new JSONObject().put("name",name)),done->open(kind,name)),true);
                 if(r.optBoolean("assigned")&&"In Progress".equals(r.optString("status"))){
                     ui.button(c,t("تسجيل مصروف وإيصال","Record fare and receipt"),()->form(name,true),true);
-                    if(r.optInt("rides")>0)ui.button(c,t("إثبات التنفيذ","Submit completion proof"),()->form(name,false),false);
+                    ui.button(c,r.optInt("rides")>0?t("إثبات التنفيذ","Submit completion proof"):t("إنهاء بلا رحلة كريم","Finish without a Careem ride"),()->form(name,false),false);
                 }
             }
             LinearLayout history=ui.card();ui.label(history,t("سجل الطلب","Request history"),18,ui.ink,true);

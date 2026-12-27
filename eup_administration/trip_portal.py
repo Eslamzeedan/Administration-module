@@ -1,6 +1,6 @@
 """Permission-scoped employee/driver trip view; no elevated trip reads or writes."""
 import frappe
-from eup_administration.permissions import active_driver, is_admin
+from eup_administration.permissions import active_driver
 from eup_administration.v3.security import active_employee
 from eup_administration import services
 from eup_administration.trip_stops import next_visit
@@ -16,7 +16,7 @@ def login():
 
 def serialize(doc):
     doc.check_permission("read")
-    operate = bool(is_admin() or (doc.driver and doc.driver == active_driver()))
+    operate = services.can_operate(doc)
     row = next_visit(doc)
     return {
         **{key: doc.get(key) for key in (
@@ -29,7 +29,7 @@ def serialize(doc):
         "stops": [{key: r.get(key) for key in ("name",) + tuple(STOP_FIELDS) +
                   ("arrived_at", "departed_at")} for r in (doc.get("stops") or [])],
         "operate": operate,
-        "can_cancel": (is_admin() or doc.requested_by == frappe.session.user) and doc.status in ("Draft", "Requested", "Assigned"),
+        "can_cancel": services.can_cancel(doc) and doc.status in ("Draft", "Requested", "Assigned"),
         "next_stop": row.name if row else None,
         "next_event": ("depart" if row.arrived_at else "arrive") if row else None,
         "can_end": operate and doc.status == "In Progress" and row is None,
@@ -65,7 +65,7 @@ def home(view="mine", start=0):
 
 
 @frappe.whitelist(methods=["POST"])
-def create(values):
+def create(values, request_id=None):
     login()
     employee = active_employee()
     if not employee or not frappe.has_permission("ADM Trip", "create"):
@@ -79,6 +79,6 @@ def create(values):
         frappe.throw("Invalid trip stops")
     # Company/department/requester are always server-owned.
     doc = frappe.get_doc({"doctype": "ADM Trip", **values,
-        "company": employee.company, "department": employee.department}).insert()
+        "company": employee.company, "department": employee.department, "client_request_id": request_id}).insert()
     services.request_trip(doc.name)
     return {"name": doc.name}

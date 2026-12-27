@@ -103,7 +103,7 @@ def post_count(name):
     _lock("ADM Consumable Location", doc.location)
     # No partial posting on failure: the Frappe POST transaction rolls back.
     for row in doc.lines:
-        current = Decimal(str(_fetch_stock(row.item, doc.location)))
+        current = Decimal(str(_fetch_stock(row.item, doc.location, for_update=True)))
         if current != Decimal(str(row.expected_qty)):
             frappe.throw("Stock changed since count submission; recount required")
         reconcile_consumables(row.item, doc.location, row.counted_qty, doc.reason)

@@ -15,11 +15,57 @@ final class Catalog {
     private final Set<String> expanded=new HashSet<>();
     Catalog(Home ui){this.ui=ui;}
 
+    private String accountKey(){
+        return Api.activeSite(ui)+"|"+Api.prefs(ui).getString("user","");
+    }
+    private String key(JSONObject row){return row.optString("kind")+":"+row.optString("name");}
+    private Set<String> pins(){
+        return new HashSet<>(ui.getSharedPreferences("service_pins",0).getStringSet(accountKey(),Collections.emptySet()));
+    }
+    private void toggle(JSONObject row,LinearLayout groups){
+        Set<String> selected=pins();
+        if(!selected.remove(key(row)))selected.add(key(row));
+        ui.getSharedPreferences("service_pins",0).edit().putStringSet(accountKey(),selected).apply();
+        render(groups);
+    }
+    void favorites(JSONArray allowed){
+        Set<String> selected=pins();
+        if(selected.isEmpty())return;
+        boolean header=false;
+        for(int i=0;i<allowed.length();i++){
+            JSONObject row=allowed.optJSONObject(i);
+            if(row==null || !selected.contains(key(row)))continue;
+            if(!header){
+                ui.gap(ui.body,12);
+                ui.label(ui.body,Work.t("المفضلة","Favorites"),17,ui.ink,true);
+                ui.gap(ui.body,6);
+                header=true;
+            }
+            ui.button(ui.body,"★  "+title(row),()->{ui.page=2;open(row);},false);
+        }
+    }
+    private void result(LinearLayout card,JSONObject row,LinearLayout groups,boolean saved){
+        LinearLayout line=new LinearLayout(ui);
+        line.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        card.addView(line,new LinearLayout.LayoutParams(-1,-2));
+        TextView link=ui.label(line,title(row),16,ui.ink,false);
+        link.setGravity(android.view.Gravity.CENTER_VERTICAL|android.view.Gravity.START);
+        link.setMinimumHeight(ui.dp(52));
+        link.setLayoutParams(new LinearLayout.LayoutParams(0,-2,1));
+        ui.action(link,title(row),()->open(row));
+        TextView pin=ui.label(line,saved?"★":"☆",24,saved?ui.red:ui.muted,false);
+        pin.setGravity(android.view.Gravity.CENTER);
+        pin.setLayoutParams(new LinearLayout.LayoutParams(ui.dp(48),ui.dp(48)));
+        pin.setSelected(saved);
+        ui.action(pin,(saved?Work.t("إزالة من المفضلة","Unpin"):Work.t("إضافة للمفضلة","Pin"))+" "+title(row),()->toggle(row,groups));
+    }
     void show(){
         ui.frame(Lang.s(R.string.ui_all_services),true);
         ui.call(()->Api.method(ui,API+"catalog",null).getJSONArray("message"), value->{
             entries=(JSONArray)value;
             EditText search=ui.field(ui.body,Lang.s(R.string.ui_search_services_or_reports),1);
+            ui.label(ui.body,Work.t("اضغط ☆ لإضافة خدمة للرئيسية","Tap ☆ to pin a service to Home"),14,ui.muted,false);
+            ui.gap(ui.body,8);
             LinearLayout groups=ui.col();ui.body.addView(groups);
             search.setText(query);
             render(groups);
@@ -34,12 +80,13 @@ final class Catalog {
     void render(LinearLayout groups){
         groups.removeAllViews();
         Map<String,List<JSONObject>> sections=new LinkedHashMap<>();
-        String term=query.toLowerCase(Locale.ROOT);
+        String term=ServiceSearch.normalize(query);
+        Set<String> selected=pins();
         for(int i=0;i<entries.length();i++){
             JSONObject row=entries.optJSONObject(i);
             String group=Lang.systemLabel(row.optString("group"));
             String words=row.optString("name")+" "+title(row)+" "+group+" "+row.optString("label");
-            if(words.toLowerCase(Locale.ROOT).contains(term))sections.computeIfAbsent(group,k->new ArrayList<>()).add(row);
+            if(ServiceSearch.matches(row.optString("name"),words,term))sections.computeIfAbsent(group,k->new ArrayList<>()).add(row);
         }
         if(sections.isEmpty())ui.label(groups,term.isEmpty()?Lang.s(R.string.ui_no_services_are_available_for_this_account):Lang.s(R.string.ui_no_matching_services),16,ui.muted,false);
         for(Map.Entry<String,List<JSONObject>> group:sections.entrySet()){
@@ -52,7 +99,7 @@ final class Catalog {
                 ImageView arrow=ui.icon(R.drawable.ic_back,ui.muted);arrow.setRotation(visible?90:-90);header.addView(arrow,ui.dp(20),ui.dp(20));
                 ui.action(header,name+(visible?Lang.s(R.string.ui__collapse):Lang.s(R.string.ui__expand)),()->{if(!expanded.remove(name))expanded.add(name);render(groups);});
             }
-            if(visible)for(JSONObject row:group.getValue())ui.button(card,title(row),()->open(row),false);
+            if(visible)for(JSONObject row:group.getValue())result(card,row,groups,selected.contains(key(row)));
         }
     }
 
@@ -85,7 +132,7 @@ final class Catalog {
         if(type.equals("ADM Service Request"))ui.button(ui.body,Lang.s(R.string.ui_request_and_track_an_errand),()->ui.show(4),true);
         if(type.equals("ADM Facility Ticket")||type.equals("ADM Parcel")||type.equals("ADM Equipment Booking"))ui.button(ui.body,Lang.s(R.string.ui_employee_services),ui::services,false);
         if(type.equals("ADM Meeting Booking")){
-            ui.button(ui.body,Work.t("بحث وحجز قاعة","Find and book a room"),()->ui.show(10),true);
+            if(row.optBoolean("create"))ui.button(ui.body,Work.t("بحث وحجز قاعة","Find and book a room"),()->ui.show(10),true);
             ui.button(ui.body,Lang.s(R.string.ui_booking_calendar),()->advanced(label,base+"/view/calendar/default"),false);
         }
         ui.button(ui.body,row.optBoolean("create")?Lang.s(R.string.ui_open_form_and_add_record):Lang.s(R.string.ui_open_the_full_list),()->advanced(label,base),false);

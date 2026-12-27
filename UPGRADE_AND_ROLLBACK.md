@@ -90,3 +90,13 @@ bench --site "$SITE" clear-cache
 4. استخدم صيغ الملفات الفعلية التي أنتجها backup (قد تكون tar أو tgz أو ملفات مشفرة)، وأدخل مفاتيح التشفير/صلاحيات قاعدة البيانات محليًا حسب إعدادك. لا تنشر الأسرار في المحادثات أو ملفات التسليم.
 5. أعد تشغيل العمليات، تحقق من عدد السجلات والعدادات والصلاحيات وWorkspace مقابل baseline، ثم افتح الكتابة وأعد scheduler إلى حالته السابقة. لا تشغّل migrate بكود قديم على قاعدة بيانات v2 قبل استعادتها.
 6. إذا دخلت بيانات جديدة بعد تشغيل v2، فإن استعادة backup القديم تفقدها. أوقف الكتابة واحفظ نسخة كاملة من حالة v2، واستخرج فروق المعاملات ووافق على تسويتها قبل الاستعادة؛ لا توجد عملية downgrade آلية مضمونة لهذه الحالة.
+
+## Priority review fixes
+
+Run `bench migrate`: it adds the ledger index, links earlier Desk receipts and grants `Administration Department Approver` read access to general and V4 requests. A site with customized permissions for those DocTypes must add that read permission in Role Permissions Manager.
+
+Optional shared pool for a routed department:
+
+```json
+{"adm_department_routes": {"Finance - EuP": {"vehicles": ["CAR-1"], "shared_staff": ["runner@example.com"]}}}
+```

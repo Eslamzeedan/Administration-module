@@ -75,6 +75,8 @@ class TestRunnerCareem(unittest.TestCase):
                          attached_to_doctype=None, attached_to_name=None)
             return None
         self.frappe.db.get_value.side_effect = get_value
+        self.frappe.get_all = lambda doctype, **kw: [
+            row for row in [self.frappe.db.get_value(doctype, kw.get('filters'), kw.get('fields'))] if row]
         self.frappe.get_doc = MagicMock()
         def whitelist(methods=None):
             def decorated(fn):
@@ -182,7 +184,9 @@ class TestRunnerCareem(unittest.TestCase):
         self.assertEqual(result['status'],'In Progress')
         self.assertEqual(doc.actual_transport_cost,65.5)
         self.assertEqual(len(doc.rides),1)
-        self.frappe.db.set_value.assert_not_called()
+        # The only direct write links the receipt to this errand; no fleet record changes.
+        self.assertEqual([c.args for c in self.frappe.db.set_value.call_args_list], [('File', None, {
+            'attached_to_doctype': 'ADM Service Request', 'attached_to_name': doc.name})])
 
     def test_bad_amount_and_duplicate_booking_rejected(self):
         for value in ('NaN','Infinity','-1','hello'):

@@ -1,0 +1,44 @@
+{
+  "doctype": "DocType",
+  "name": "ADM Push Device",
+  "module": "EuP Administration",
+  "engine": "InnoDB",
+  "field_order": [
+    "account",
+    "registration_token",
+    "binding",
+    "valid_until"
+  ],
+  "fields": [
+    {
+      "fieldname": "account",
+      "label": "Account",
+      "fieldtype": "Link",
+      "options": "User",
+      "reqd": 1,
+      "search_index": 1
+    },
+    {
+      "fieldname": "registration_token",
+      "label": "Registration Token",
+      "fieldtype": "Small Text",
+      "hidden": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "binding",
+      "label": "Binding",
+      "fieldtype": "Data",
+      "hidden": 1,
+      "reqd": 1
+    },
+    {
+      "fieldname": "valid_until",
+      "label": "Valid Until",
+      "fieldtype": "Datetime",
+      "reqd": 1
+    }
+  ],
+  "permissions": [],
+  "track_changes": 0
+}

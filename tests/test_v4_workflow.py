@@ -59,6 +59,8 @@ class TestWorkflowEngine(unittest.TestCase):
         approval._authorized = lambda *a: (True, None)
         self.modules = patch.dict(sys.modules, {"frappe": self.frappe, "frappe.utils": utils,
             "frappe.model.document": model, "eup_administration.v4.security": security,
+            "eup_administration.handoffs": types.SimpleNamespace(
+                notify=lambda *a: None, operation_step=lambda *a: None),
             "eup_administration.v3.security": v3sec, "eup_administration.v3.approval": approval})
         self.modules.start()
         self.addCleanup(self.modules.stop)

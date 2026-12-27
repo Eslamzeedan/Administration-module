@@ -27,7 +27,7 @@ Run "$bt/zipalign.exe" @('-f','4',"$build/app.apk","$build/aligned.apk")
 $keydir=Join-Path $env:USERPROFILE '.android'
 $key=Join-Path $keydir 'eup-stage-debug.keystore'
 if(!(Test-Path $key)){Run "$jdk/bin/keytool.exe" @('-genkeypair','-keystore',$key,'-storepass','android','-keypass','android','-alias','stage','-keyalg','RSA','-validity','3650','-dname','CN=EuP Local Stage')}
-$out=Join-Path (Split-Path $src) 'EuP-Egypt-Stage.apk'
+$out=Join-Path (Split-Path $src) 'EuP-Stage-1.14.apk'
 Run "$bt/apksigner.bat" @('sign','--ks',$key,'--ks-pass','pass:android','--out',$out,"$build/aligned.apk")
 Run "$bt/apksigner.bat" @('verify',$out)
 Write-Output $out

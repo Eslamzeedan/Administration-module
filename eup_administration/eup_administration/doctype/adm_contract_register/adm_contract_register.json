@@ -175,6 +175,10 @@
       "create": 1,
       "write": 1,
       "report": 1
+    },
+    {
+      "role": "Administration Department Approver",
+      "read": 1
     }
   ]
 }

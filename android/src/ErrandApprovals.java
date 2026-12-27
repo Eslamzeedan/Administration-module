@@ -51,8 +51,19 @@ final class ErrandApprovals {
                 ui.button(c,Lang.s(R.string.ui_approve),()->confirm(name,true),true);
                 ui.button(c,Lang.s(R.string.ui_reject_with_reason),()->confirm(name,false),false);
             }
+            if(result.getJSONObject("caps").optBoolean("close")&&!user.equals(ui.val(r,"requested_by"))&&!user.equals(ui.val(r,"assigned_runner"))){
+                ui.label(c,Work.t("نتيجة التنفيذ: ","Result: ")+ui.val(r,"completion_notes"),16,ui.ink,false);
+                ui.label(c,Work.t("إجمالي المصروف: ","Total cost: ")+ui.val(r,"actual_transport_cost")+" "+ui.val(r,"currency"),16,ui.ink,false);
+                ui.button(c,Work.t("عرض الإثبات والإيصالات","View proof and receipts"),()->new Work(ui).desk(Work.ERRAND,name),false);
+                ui.button(c,Work.t("تم التحقق، إغلاق المشوار","Verified, close errand"),()->close(name),true);
+            }
             ui.button(ui.body,Lang.s(R.string.ui_approval_inbox),()->list(0),false);
         });
+    }
+    private void close(String name){
+        new AlertDialog.Builder(ui).setTitle(Work.t("إغلاق المشوار بعد التحقق؟","Close the errand after verification?")).setMessage(name)
+            .setNegativeButton(Lang.s(R.string.ui_back),null).setPositiveButton(Lang.s(R.string.ui_confirm),(d,w)->
+                ui.call(()->Api.method(ui,"eup_administration.runner.close_errand",new JSONObject().put("name",name)),done->open(name))).show();
     }
     private void confirm(String name,boolean approve){
         AlertDialog.Builder prompt=new AlertDialog.Builder(ui).setTitle(approve?Lang.s(R.string.ui_confirm_approval):Lang.s(R.string.ui_reject_errand)).setMessage(name);

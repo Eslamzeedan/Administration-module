@@ -37,10 +37,39 @@ def general_permission(doc, user=None, ptype=None, permission_type=None, **kwarg
     if action == "create":
         return bool(REQUESTER & roles(user))
     if action in {"read", "select", "print"}:
-        return user in (doc.requested_by, doc.assigned_to)
+        if user in (doc.requested_by, doc.assigned_to):
+            return True
+        from eup_administration.v3.approval import can_read
+        return can_read(doc, user)
     if action == "write":
         return doc.status == "Draft" and doc.requested_by == user and bool(REQUESTER & roles(user))
     return False
+
+
+COMPANY_RECORDS = ("ADM Stock Count", "ADM Custody Handover", "ADM Vehicle Document",
+                   "ADM Vehicle Incident", "ADM Meeting Checkin")
+
+
+def company_query(user=None, doctype=None):
+    """Operational staff see their own company; managers keep their existing reach."""
+    user = user or frappe.session.user
+    if is_manager(user):
+        return ""
+    employee = active_employee(user)
+    if not employee or not employee.company or doctype not in COMPANY_RECORDS:
+        return "1=0"
+    return f"`tab{doctype}`.`company` = " + frappe.db.escape(employee.company)
+
+
+def company_permission(doc, user=None, ptype=None, permission_type=None, **kwargs):
+    user = user or frappe.session.user
+    if is_manager(user):
+        return True
+    employee = active_employee(user)
+    if not employee or not employee.company:
+        return False
+    # A new form has no company yet; the server checks it again before insert.
+    return doc.company == employee.company or bool(doc.is_new() and not doc.company)
 
 
 def registry_query(user=None):

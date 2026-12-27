@@ -92,6 +92,21 @@ def _authorized(step, case, actor):
     return True, from_user
 
 
+def can_read(doc, actor):
+    """Whoever must decide, or has decided, may read the request behind the decision."""
+    cases = frappe.get_all("ADM Approval Case", filters={
+        "reference_doctype": doc.doctype, "reference_name": doc.name},
+        fields=["name", "policy", "current_step", "company", "department", "requested_by", "status"])
+    for case in cases:
+        if case.status == "Pending":
+            policy = frappe.get_doc("ADM Approval Policy", case.policy)
+            step = next((s for s in policy.steps if int(s.step_number) == int(case.current_step)), None)
+            if step and _authorized(step, case, actor)[0]:
+                return True
+    return bool(cases and frappe.db.exists("ADM Approval Decision", {
+        "approval_case": ["in", [case.name for case in cases]], "actor": actor}))
+
+
 @frappe.whitelist(methods=["POST"])
 def decide(case_id, decision, comment=None):
     if decision not in {"Approved", "Rejected"}:
@@ -132,6 +147,9 @@ def decide(case_id, decision, comment=None):
     case.save(ignore_permissions=True)
     from eup_administration.v3.general import write_action
     write_action(request)
+    if case.status == "Pending":
+        from eup_administration.handoffs import general_step
+        general_step(request)
     return {"case": case.name, "approval_status": case.status,
             "request_status": request.status, "next_step": case.current_step}
 

@@ -21,6 +21,7 @@ final class Supplies {
         EditText qty;
     }
     void create(){
+        String requestId=UUID.randomUUID().toString();
         ui.frame(title(),true);
         ui.call(()->Api.method(ui,API+"items",null).getJSONObject("message"),o->{
             JSONObject result=(JSONObject)o;JSONArray items=result.getJSONArray("items");
@@ -48,7 +49,7 @@ final class Supplies {
                     String qty=entry.qty.getText().toString().trim();if(!valid(qty)){entry.qty.setError(t("كمية موجبة حتى 3 منازل عشرية","Enter a positive quantity with up to 3 decimals"));return;}
                     payload.put(new JSONObject().put("item",item).put("qty",qty));
                 }}catch(JSONException e){ui.error(e);return;}
-                ui.call(()->Api.method(ui,API+"submit",new JSONObject().put("purpose",why).put("needed_by",due[0].toString()).put("lines",payload)).getJSONObject("message"),done->detail(((JSONObject)done).getString("name")));
+                ui.call(()->Api.method(ui,API+"submit",new JSONObject().put("purpose",why).put("needed_by",due[0].toString()).put("lines",payload).put("request_id",requestId)).getJSONObject("message"),done->detail(((JSONObject)done).getString("name")));
             },true);
         });
     }

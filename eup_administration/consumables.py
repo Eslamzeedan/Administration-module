@@ -10,6 +10,7 @@ from contextvars import ContextVar
 from decimal import Decimal, InvalidOperation
 
 import frappe
+from eup_administration import department_routing as route
 from frappe.utils import now_datetime, getdate
 
 from eup_administration.permissions import is_admin
@@ -61,6 +62,8 @@ def employee_for(user=None):
 
 
 def department_approver(doc, user=None):
+    if route.policy(doc) is not None:
+        return route.can_approve(doc, user, APPROVER, is_admin)
     user = user or frappe.session.user
     if user in {doc.requested_by, getattr(doc, 'approved_by', None)}:
         # Already approving is not a reason to prevent reading, but self-approval is.
@@ -270,9 +273,17 @@ def _lock(doctype, name):
         frappe.throw('Record not found')
 
 
-def _fetch_stock(item, location):
-    rows = frappe.db.sql('''SELECT COALESCE(SUM(signed_quantity),0) FROM `tabADM Consumable Transaction`
-                            WHERE item=%s AND location=%s''', (item, location))
+def _fetch_stock(item, location, *, for_update=False):
+    # Under REPEATABLE READ a plain SUM keeps the snapshot opened before the item
+    # lock was granted. Every posting decision must therefore use a locking read.
+    query = '''SELECT COALESCE(SUM(signed_quantity),0) FROM `tabADM Consumable Transaction`
+               WHERE item=%s AND location=%s'''
+    try:
+        rows = frappe.db.sql(query + (' FOR UPDATE' if for_update else ''), (item, location))
+    except frappe.QueryDeadlockError:
+        # Also raised when MariaDB runs with innodb_snapshot_isolation=ON (default
+        # from 11.6.2) and a rival posting committed after our snapshot.
+        frappe.throw('Stock changed while posting. Reload and try again.')
     return Decimal(str(rows[0][0] or 0))
 
 
@@ -295,7 +306,7 @@ def _post_movement(*, item, location, kind, qty, request=None, request_line=None
     amount = quantity(qty)
     if kind not in MOVEMENTS:
         frappe.throw('Invalid movement type')
-    before = _fetch_stock(item, location)
+    before = _fetch_stock(item, location, for_update=True)
     signed = amount * MOVEMENTS[kind]
     after = before + signed
     if after < 0:
@@ -370,7 +381,7 @@ def cancel_supply_request(name):
     doc = frappe.get_doc('ADM Supply Request', name)
     if doc.status not in {'Draft', 'Pending Approval', 'Approved'}:
         frappe.throw('Cannot cancel after any supplies have been issued')
-    if not (is_admin() or doc.requested_by == frappe.session.user and roles() & REQUESTERS):
+    if not (route.may_manage(doc, is_admin) or doc.requested_by == frappe.session.user and roles() & REQUESTERS):
         deny('Only requester/manager may cancel')
     doc.status = 'Cancelled';doc.closed_at = now_datetime()
     with internal_action():doc.save(ignore_permissions=True)
@@ -395,6 +406,7 @@ def issue_consumables(request_name, line_name, location, qty):
     require_store()
     _lock('ADM Supply Request', request_name)
     doc = frappe.get_doc('ADM Supply Request', request_name)
+    route.require_scope(doc)
     if doc.status not in {'Approved', 'Partially Issued'}:
         frappe.throw('Approved request required before issuing supplies')
     row = next((line for line in doc.get('items') or [] if line.name == line_name), None)
@@ -430,7 +442,7 @@ def reconcile_consumables(item, location, counted_qty, reason):
     _lock('ADM Consumable Location', location)
     _validate_pair(item, location)
     counted = quantity(counted_qty, allow_zero=True)
-    current = _fetch_stock(item, location)
+    current = _fetch_stock(item, location, for_update=True)
     delta = counted - current
     if delta == 0:
         return {'changed': False, 'balance': float(current)}

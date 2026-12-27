@@ -25,7 +25,8 @@ final class Work {
             case TRIP:return t("طلب سيارة","Car request");
             case ERRAND:return t("مشوار مندوب","Runner errand");
             case SUPPLY:return t("طلب مستلزمات","Supply request");
-            default:return t("حجز قاعة","Room booking");
+            case "ADM Meeting Booking":return t("حجز قاعة","Room booking");
+            default:return t("طلب خدمة","Service request");
         }
     }
     String status(String code){
@@ -41,8 +42,8 @@ final class Work {
     }
     void queue(String view,int offset){
         ui.frame(title(view),true);
-        if(view.equals("mine"))ui.button(ui.body,t("طلب سيارة جديد","Request a car"),ui::newTrip,true);
-        if(view.equals("mine"))ui.button(ui.body,Supplies.title(),()->new Supplies(ui).create(),false);
+        if(view.equals("mine") && ui.canCreate(TRIP))ui.button(ui.body,t("طلب سيارة جديد","Request a car"),ui::newTrip,true);
+        if(view.equals("mine") && ui.canCreate(SUPPLY))ui.button(ui.body,Supplies.title(),()->new Supplies(ui).create(),false);
         String endpoint=view.equals("pending")?Supplies.API+"pending?offset="+offset:API+"queue?view="+view+"&offset="+offset;
         ui.call(()->Api.method(ui,endpoint,null).getJSONObject("message"),o->{
             JSONObject result=(JSONObject)o;JSONArray rows=result.getJSONArray("rows");
@@ -95,6 +96,7 @@ final class Work {
             case "Approved":return kind.equals(SUPPLY)?t("أمين المخزن","Storekeeper"):kind.equals(ERRAND)?t("مسؤول الإسناد","Dispatcher"):"";
             case "Assigned":case "In Progress":return kind.equals(TRIP)?t("السائق","Driver"):kind.equals(ERRAND)?t("المندوب","Runner"):"";
             case "Partially Issued":return t("أمين المخزن","Storekeeper");
+            case "Completed":return kind.equals(ERRAND)?t("مسؤول الموافقة للتحقق","Approver, to verify"):"";
             default:return "";
         }
     }

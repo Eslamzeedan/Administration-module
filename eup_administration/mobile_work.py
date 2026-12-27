@@ -1,9 +1,10 @@
 """Permission-scoped employee queues. Business transitions stay in the module controllers."""
 import frappe
+from eup_administration import department_routing as route
 from frappe.utils import cint, getdate, add_days
-from eup_administration import consumables, runner, services, trip_portal
+from eup_administration import consumables, runner, services, submissions, trip_portal
 from eup_administration.permissions import active_driver, is_admin
-from eup_administration.mobile_errands import actionable, members
+from eup_administration.mobile_errands import actionable, can_verify
 
 TRIP = "ADM Trip"
 ERRAND = "ADM Service Request"
@@ -18,13 +19,15 @@ SPECS = {
 
 def authorized(doc):
     if doc.doctype == ERRAND and doc.status == "Approved":
-        return runner.is_admin()
+        return runner.is_admin() and route.in_scope(doc)
     if doc.requested_by == frappe.session.user:
         return False
     if doc.doctype == TRIP:
-        return is_admin()
+        return is_admin() and route.in_scope(doc)
     if doc.doctype == SUPPLY:
         return consumables.department_approver(doc)
+    if doc.status == "Completed":
+        return can_verify(doc, frappe.session.user)
     return actionable(doc, frappe.session.user)
 
 def row_for(doc):
@@ -49,8 +52,10 @@ def queue(view, offset=0):
             if kind==BOOKING or (kind==TRIP and not is_admin()):
                 continue
             filters={"status":"Requested" if kind==TRIP else "Pending Approval",owner:["!=",user]}
-            if kind == ERRAND and runner.is_admin():
-                filters = {"status": ["in", ["Pending Approval", "Approved"]]}
+            if kind == ERRAND:
+                filters["status"] = ["in", ["Pending Approval", "Completed"]]
+                if runner.is_admin():
+                    filters = {"status": ["in", ["Pending Approval", "Approved", "Completed"]]}
         else:
             if kind not in (ERRAND,TRIP):
                 continue
@@ -73,7 +78,7 @@ def queue(view, offset=0):
                 doc.apply_fieldlevel_read_permissions()
                 row=row_for(doc)
                 if view == "pending" and kind == ERRAND:
-                    row["can_dispatch"] = runner.is_admin()
+                    row["can_dispatch"] = doc.status != "Completed" and runner.is_admin()
                 rows.append((row["date"] if view=="today" else str(doc.modified),kind,doc.name,row))
                 accepted+=1
                 if accepted>=offset+21:
@@ -84,22 +89,10 @@ def queue(view, offset=0):
     rows.sort(key=lambda r:r[:3],reverse=view!="today")
     return {"rows":[r[3] for r in rows[offset:offset+20]],"more":len(rows)>offset+20}
 
-def notice(doc, user, title):
-    if not user or not frappe.db.get_value("User",user,"enabled") or not doc.has_permission("read",user=user):
-        return
-    log=frappe.get_doc(dict(doctype="Notification Log", for_user=user, from_user=frappe.session.user,
-        type="Alert",app="eup_administration", document_type=doc.doctype,document_name=doc.name,
-        title=title,subject=title))
-    log.db_insert()
-    frappe.publish_realtime("notification",user=user,after_commit=True)
-
 @frappe.whitelist(methods=["POST"])
-def request_car(values):
-    result=trip_portal.create(values)
-    doc=frappe.get_doc(TRIP,result["name"])
-    for user in set(members("Administration Manager"))-{doc.requested_by}:
-        notice(doc,user,"Car request awaiting approval")
-    return result
+def request_car(values, request_id=None):
+    values=frappe.parse_json(values) if isinstance(values,str) else values
+    return submissions.once(TRIP, request_id, values, lambda token: trip_portal.create(values, token))
 
 @frappe.whitelist(methods=["GET"])
 def resources(name):
@@ -108,8 +101,11 @@ def resources(name):
     doc.check_permission("read")
     if not authorized(doc) or doc.status!="Requested":
         frappe.throw("Trip is not available for dispatch",frappe.PermissionError)
-    return dict(vehicles=frappe.get_list("ADM Vehicle",filters={"company":doc.company,"status":"Available"},pluck="name",limit_page_length=0),
+    choices = dict(vehicles=frappe.get_list("ADM Vehicle",filters={"company":doc.company,"status":"Available"},pluck="name",limit_page_length=0),
                 drivers=frappe.get_list("ADM Driver",filters={"enabled":1},fields=["name","driver_name"],limit_page_length=0))
+    choices["vehicles"] = [v for v in choices["vehicles"] if route.fleet_match(doc, vehicle=v)]
+    choices["drivers"] = [d for d in choices["drivers"] if route.fleet_match(doc, driver=d.name)]
+    return choices
 
 @frappe.whitelist(methods=["POST"])
 def decide(kind,name,action,vehicle=None,driver=None,reason=""):
@@ -129,7 +125,4 @@ def decide(kind,name,action,vehicle=None,driver=None,reason=""):
     else:
         consumables.reject_supply_request(name,reason)
     doc.reload()
-    if kind==TRIP and action=="approve":
-        notice(doc,frappe.db.get_value("ADM Driver",doc.driver,"user"),"A trip was assigned to you")
-    notice(doc,doc.requested_by,("Car request " if kind==TRIP else "Supply request ")+("approved" if action=="approve" else "rejected"))
     return {"name":name,"status":doc.status}

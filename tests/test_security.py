@@ -95,7 +95,7 @@ class TestSecurity(unittest.TestCase):
         with self.assertRaises(PermissionError):
             self.services.reject_trip('TRIP-1', 'reason')
     def test_new_trip_cannot_forge_state_or_readings(self):
-        doc = Doc(_new=True, status='Completed', requested_by='victim', planned_start='2026-10-14 10:00', planned_end='2026-10-14 11:00', passenger_count=1, cost_center=None, start_odometer=999)
+        doc = Doc(_new=True, status='Completed', requested_by='victim', company='DRV-1', planned_start='2026-10-14 10:00', planned_end='2026-10-14 11:00', passenger_count=1, cost_center=None, start_odometer=999)
         self.services.validate_trip(doc)
         self.assertEqual(doc.status, 'Draft')
         self.assertEqual(doc.requested_by, self.frappe.session.user)

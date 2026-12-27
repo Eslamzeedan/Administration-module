@@ -7,9 +7,18 @@ import org.json.*;
 
 public class Alerts extends JobService {
     static final int JOB=6147;
-    static void enable(Context c){
+    static void ensureChannel(Context c){
         NotificationManager n=c.getSystemService(NotificationManager.class);
         n.createNotificationChannel(new NotificationChannel("workflow",Lang.s(R.string.ui_administration_alerts),NotificationManager.IMPORTANCE_DEFAULT));
+    }
+    static void enable(Context c){
+        ensureChannel(c);
+        try {
+            Class.forName(c.getPackageName()+".PushMessaging")
+                    .getMethod("refresh", Context.class).invoke(null,c);
+        } catch (ReflectiveOperationException ignored) {
+            // The offline build can run without Firebase.
+        }
         c.getSystemService(JobScheduler.class).schedule(new JobInfo.Builder(JOB,new ComponentName(c,Alerts.class))
             .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(15*60*1000L).setPersisted(true).build());
     }
@@ -43,9 +52,14 @@ public class Alerts extends JobService {
             n.notify(51,new Notification.Builder(c,"workflow").setSmallIcon(android.R.drawable.ic_dialog_email)
                 .setContentTitle(Lang.s(R.string.ui_eup_egypt_administration)).setContentText(Lang.s(R.string.ui_new_notifications)+count+")")
                 .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true)
-                .setContentIntent(PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE)).build());
+                .setOnlyAlertOnce(true).setContentIntent(PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE)).build());
         }
         Api.prefs(c).edit().putString("latest",newest).apply();
+    }
+    static void refreshInbox(Context c) throws Exception {
+        String user=Api.prefs(c).getString("user","");
+        String session=Api.sid(c);
+        if(!session.isEmpty()) sync(c,session,Api.inbox(c,session,user));
     }
     volatile Thread worker;
     public boolean onStartJob(JobParameters p){

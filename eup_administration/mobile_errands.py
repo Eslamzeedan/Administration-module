@@ -1,9 +1,32 @@
 """Approval inbox and transactional in-app notices for runner requests."""
+from contextlib import contextmanager
+from contextvars import ContextVar
+
 import frappe
+from eup_administration.mobile_push import queue_notice
+from eup_administration import department_routing as route
 from frappe.utils import cint, add_days, getdate
-from eup_administration import runner
+from eup_administration import runner, submissions
+from eup_administration.handoffs import members
 
 DOCTYPE = "ADM Service Request"
+AWAITING_DISPATCH = "مشوار مندوب بانتظار الإسناد"
+AWAITING_VERIFICATION = "اكتمل مشوار المندوب وينتظر التحقق"
+COMPLETED = "اكتمل مشوار المندوب"
+CLOSED = "تم إغلاق مشوار المندوب"
+HANDED_OVER = "تم نقل المشوار إلى مندوب آخر"
+CANCELLED = "تم إلغاء مشوار المندوب"
+
+_dispatching = ContextVar("adm_errand_dispatching", default=False)
+
+
+@contextmanager
+def dispatching():
+    token = _dispatching.set(True)
+    try:
+        yield
+    finally:
+        _dispatching.reset(token)
 
 
 def actionable(doc, user):
@@ -12,40 +35,83 @@ def actionable(doc, user):
             and frappe.has_permission(DOCTYPE, "read", doc=doc, user=user))
 
 
-def members(role):
-    candidates = frappe.get_all("Has Role", filters={"role": role, "parenttype": "User"}, pluck="parent")
-    if not candidates:
-        return []
-    return frappe.get_all("User", filters={"name": ["in", candidates], "enabled": 1}, pluck="name")
+def approvers(doc):
+    """Department approvers, or managers when the department has none."""
+    found = {u for u in members(runner.APPROVER_ROLE) if actionable(doc, u)}
+    if found and route.has_approver(doc, runner.APPROVER_ROLE, {doc.assigned_runner}):
+        return found
+    # An administrator who also holds the approver role must not hide the request
+    # from the managers who cover a department without its own approver.
+    found |= {u for u in members("Administration Manager") if actionable(doc, u)}
+    return found or {u for u in members("System Manager") if actionable(doc, u)}
+
+
+def dispatchers(doc):
+    for role in ("Administration Manager", "System Manager"):
+        found = {u for u in members(role) if route.in_scope(doc, u)}
+        if found:
+            return found
+    return set()
+
+
+def can_verify(doc, user):
+    # Managers see a completed errand in their queue only when no department
+    # approver can verify it; they keep the authority to close any errand.
+    return actionable(doc, user) and (
+        runner.APPROVER_ROLE in runner.roles(user)
+        or not route.has_approver(doc, runner.APPROVER_ROLE, {doc.assigned_runner}))
 
 
 def notify_transition(doc):
     before = doc.get_doc_before_save()
-    if not before or doc.status == before.status:
+    if not before or (doc.status == before.status and doc.assigned_runner == before.assigned_runner):
         return
+    actor = frappe.session.user
+    notices = {}  # One notice per person; an action request replaces a plain update.
     if doc.status == "Pending Approval":
-        recipients = {u for u in members(runner.APPROVER_ROLE) if actionable(doc, u)}
-        if not recipients:
-            recipients = {u for u in members("Administration Manager") if actionable(doc, u)}
-        if not recipients:
-            recipients = {u for u in members("System Manager") if actionable(doc, u)}
-        title = "مشوار مندوب بانتظار موافقتك"
+        notices = dict.fromkeys(approvers(doc), "مشوار مندوب بانتظار موافقتك")
+    elif doc.status == "Approved":
+        notices = {doc.requested_by: "تمت الموافقة على مشوار المندوب"}
+        if not _dispatching.get():
+            notices.update(dict.fromkeys(dispatchers(doc) - {actor}, AWAITING_DISPATCH))
+    elif doc.status == "Rejected":
+        notices = {doc.requested_by: "تم رفض مشوار المندوب"}
     elif doc.status == "Assigned" and doc.assigned_runner:
-        recipients = {doc.assigned_runner}
-        title = "تم إسناد مشوار مندوب إليك"
-    elif doc.status in {"Approved", "Rejected"}:
-        recipients = {doc.requested_by}
-        title = "تمت الموافقة على مشوار المندوب" if doc.status == "Approved" else "تم رفض مشوار المندوب"
-    else:
-        return
-    for user in sorted(recipients):
+        notices = {doc.assigned_runner: "تم إسناد مشوار مندوب إليك"}
+        if before.assigned_runner and before.assigned_runner != doc.assigned_runner:
+            notices[before.assigned_runner] = HANDED_OVER
+    elif doc.status == "Completed":
+        notices = {doc.requested_by: COMPLETED}
+        notices.update(dict.fromkeys(approvers(doc), AWAITING_VERIFICATION))
+    elif doc.status == "Closed":
+        notices = dict.fromkeys({doc.requested_by} - {actor}, CLOSED)
+    elif doc.status == "Cancelled":
+        notices = dict.fromkeys({doc.requested_by, doc.assigned_runner} - {None, "", actor}, CANCELLED)
+    for user, title in sorted(notices.items()):
         # Store a mobile/in-app notice in the same transaction as the decision.
         # Notification Log.after_insert may send mail; this channel is in-app only.
         notice = frappe.get_doc(dict(doctype="Notification Log", for_user=user,
-            from_user=frappe.session.user, type="Alert", app="eup_administration",
+            from_user=actor, type="Alert", app="eup_administration",
             document_type=DOCTYPE, document_name=doc.name, title=title, subject=title))
         notice.db_insert()
+        queue_notice(notice)
         frappe.publish_realtime("notification", user=user, after_commit=True)
+
+
+CREATE_FIELDS = {"request_type", "purpose", "service_location", "priority", "needed_by"}
+
+
+@frappe.whitelist(methods=["POST"])
+def create(values, request_id=None):
+    """Create and submit together, so a lost response cannot leave a stray draft."""
+    values = frappe.parse_json(values) if isinstance(values, str) else values
+    if not isinstance(values, dict) or not set(values) <= CREATE_FIELDS:
+        frappe.throw("Unsupported errand request fields")
+
+    def save(token):
+        doc = frappe.get_doc({"doctype": DOCTYPE, **values, "client_request_id": token}).insert()
+        return runner.submit_request(doc.name)
+    return submissions.once(DOCTYPE, request_id, values, save)
 
 
 @frappe.whitelist(methods=["GET"])
@@ -85,7 +151,7 @@ def decide(name, decision, reason=""):
 
 
 def can_dispatch(doc):
-    return runner.is_admin() and (
+    return runner.is_admin() and route.in_scope(doc) and (
         doc.status == "Approved" or
         (doc.status == "Pending Approval" and actionable(doc, frappe.session.user))
     )
@@ -97,7 +163,7 @@ def dispatch_options(name):
     doc.check_permission("read")
     if not can_dispatch(doc):
         frappe.throw("Dispatch unavailable", frappe.PermissionError)
-    users = members(runner.RUNNER_ROLE)
+    users = [u for u in members(runner.RUNNER_ROLE) if runner.assignable(doc, u) and route.in_scope(doc, u)]
     return frappe.get_all("User", filters={"name": ["in", users]}, fields=["name", "full_name"],
                           order_by="full_name asc, name asc") if users else []
 
@@ -108,10 +174,11 @@ def dispatch(name, assignee):
     doc.check_permission("read")
     if not can_dispatch(doc):
         frappe.throw("Dispatch unavailable", frappe.PermissionError)
-    if not runner.valid_runner(assignee):
-        frappe.throw("Select an enabled Administration Runner")
+    if not runner.assignable(doc, assignee):
+        frappe.throw("Select an active runner of the same company other than the requester")
     if doc.status == "Pending Approval":
-        runner.approve_request(name)
+        with dispatching():
+            runner.approve_request(name)
     return runner.assign_runner(name, assignee)
 
 

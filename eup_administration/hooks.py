@@ -57,6 +57,10 @@ permission_query_conditions["ADM General Service Request"] = "eup_administration
 has_permission["ADM General Service Request"] = "eup_administration.v3.security.general_permission"
 permission_query_conditions["ADM Request Registry"] = "eup_administration.v3.security.registry_query"
 has_permission["ADM Request Registry"] = "eup_administration.v3.security.registry_permission"
+for _doctype in ("ADM Stock Count", "ADM Custody Handover", "ADM Vehicle Document",
+                 "ADM Vehicle Incident", "ADM Meeting Checkin"):
+    permission_query_conditions[_doctype] = "eup_administration.v3.security.company_query"
+    has_permission[_doctype] = "eup_administration.v3.security.company_permission"
 scheduler_events = {
     "hourly": ["eup_administration.v3.notifications.process_outbox"],
     "daily": ["eup_administration.v3.notifications.daily_sla_digest"],
@@ -116,5 +120,13 @@ doc_events["ADM Trip"]["on_update"] = [
     "eup_administration.trip_stops.publish_progress",
 ]
 
+# State-change notices, independent of the client that made the change.
+doc_events["ADM Trip"]["on_update"].append("eup_administration.handoffs.trip")
+for _doctype, _notice in (("ADM Supply Request", "supply"), ("ADM General Service Request", "general")):
+    doc_events[_doctype]["on_update"] = [
+        "eup_administration.v3.registry.sync_document", "eup_administration.handoffs." + _notice]
+
 # Preserve site-specific Workspace content during normal and forced imports.
 doc_events["Workspace"] = {"before_import": "eup_administration.workspaces.preserve_on_import"}
+
+doc_events["Notification Log"] = {"after_insert": "eup_administration.mobile_push.queue_notice"}
