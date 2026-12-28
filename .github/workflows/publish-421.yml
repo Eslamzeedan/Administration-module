@@ -1,0 +1,73 @@
+name: Publish EuP Administration 4.2.1
+on:
+  push:
+    branches: [publish/administration-v4.2.1]
+permissions:
+  contents: write
+concurrency:
+  group: administration-publish-v4.2.1
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'Eslamzeedan/Administration-module'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify tag and package the reviewed release
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=0dd9a6867cdddff39e3267d42416d3f3e15e0acb
+          target=afd697eae51b21c3a4b3680b5514faee3e3264af
+          release=release/administration-v4.2.1
+          test "$(git rev-parse 'refs/tags/v4.2.1^{commit}')" = "$target"
+          test "$(git rev-parse refs/remotes/origin/main)" = "$target"
+          test "$(git rev-parse "refs/remotes/origin/$release")" = "$target"
+          git merge-base --is-ancestor "$base" "$target"
+          git diff --quiet "$base" "$target" -- eup_administration/public/css/administration.css
+          git branch "$release" "$target"
+          git worktree add --detach reviewed "$target"
+          mkdir -p dist/eup-421-offline
+          for f in update.sh verify-site.py check-desk.py check-restart.py README-AR.md; do
+            cp -- "reviewed/deploy/offline/$f" "dist/eup-421-offline/$f"
+          done
+          printf '%s\n' "$base" > dist/eup-421-offline/base-commit.txt
+          printf '%s\n' "$target" > dist/eup-421-offline/target-commit.txt
+          git bundle create dist/eup-421-offline/update.bundle "refs/heads/$release" "^$base"
+          git bundle verify dist/eup-421-offline/update.bundle
+          (
+            cd dist/eup-421-offline
+            sha256sum README-AR.md base-commit.txt check-desk.py check-restart.py target-commit.txt update.bundle update.sh verify-site.py > SHA256SUMS.txt
+            sha256sum --strict -c SHA256SUMS.txt
+            bash -n update.sh
+          )
+          (
+            cd reviewed
+            python3 -m unittest discover -s tests -p test_offline_updater.py -q
+          )
+          tar -czf dist/EuP-Administration-4.2.1-Offline-from-4.1.0.tar.gz -C dist eup-421-offline
+          git archive --format=zip --prefix=EuP-Administration-4.2.1/ -o dist/EuP-Administration-4.2.1-Source.zip "$target"
+          cp -- reviewed/deploy/offline/README-AR.md dist/UPGRADE-AND-ROLLBACK-AR.md
+          (
+            cd dist
+            sha256sum EuP-Administration-4.2.1-Offline-from-4.1.0.tar.gz EuP-Administration-4.2.1-Source.zip UPGRADE-AND-ROLLBACK-AR.md > SHA256SUMS.txt
+          )
+      - name: Publish the verified assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh release create v4.2.1 \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --latest \
+            --title 'EuP Administration 4.2.1' \
+            --notes-file reviewed/RELEASE-4.2.1.md \
+            dist/EuP-Administration-4.2.1-Source.zip \
+            dist/EuP-Administration-4.2.1-Offline-from-4.1.0.tar.gz \
+            dist/UPGRADE-AND-ROLLBACK-AR.md \
+            dist/SHA256SUMS.txt
