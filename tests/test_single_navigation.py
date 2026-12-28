@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 import sys
 from types import SimpleNamespace
@@ -53,3 +54,11 @@ class TestSingleNavigation(TestCase):
         with self.assertRaisesRegex(RuntimeError, 'another app'):
             module.configure()
         self.assertEqual(writes, [])
+
+    def test_canonical_entry_is_on_the_main_desk_and_links_errand_costs(self):
+        app = ROOT / 'eup_administration'
+        icon = json.loads((app / 'desktop_icon/eup_administration.json').read_text())
+        self.assertEqual(icon['parent_icon'], '')
+        items = json.loads((app / 'workspace_sidebar/eup_administration.json').read_text())['items']
+        report = [i for i in items if i.get('link_to') == 'ADM Errand Costs']
+        self.assertEqual([i['link_type'] for i in report], ['Report'])

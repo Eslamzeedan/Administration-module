@@ -65,6 +65,14 @@
       "icon": "briefcase-business"
     },
     {
+      "label": "Errand Costs",
+      "type": "Link",
+      "link_type": "Report",
+      "link_to": "ADM Errand Costs",
+      "child": 1,
+      "icon": "chart-column"
+    },
+    {
       "label": "Fleet",
       "type": "Section Break",
       "child": 0,

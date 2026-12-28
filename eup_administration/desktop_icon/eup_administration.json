@@ -5,7 +5,7 @@
   "app": "eup_administration",
   "standard": 1,
   "hidden": 1,
-  "parent_icon": "ERPNext",
+  "parent_icon": "",
   "icon": "briefcase-business",
   "icon_type": "Link",
   "link_type": "Workspace Sidebar",
