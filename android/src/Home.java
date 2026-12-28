@@ -93,7 +93,38 @@ public class Home extends Activity {
     interface Task{Object run()throws Exception;} interface Done{void done(Object o)throws Exception;}
     void call(Task task,Done done){if(busy)return;busy=true;int generation=version;ProgressBar spin=new ProgressBar(this);body.addView(spin,dp(32),dp(32));
         io.execute(()->{try{Object result=task.run();runOnUiThread(()->{if(isDestroyed()||generation!=version)return;busy=false;body.removeView(spin);try{done.done(result);}catch(Exception e){error(e);}});}
-        catch(Exception e){runOnUiThread(()->{if(isDestroyed()||generation!=version)return;busy=false;body.removeView(spin);error(e);});}});}
+        catch(Exception e){
+            java.security.cert.X509Certificate found=null;
+            if(e instanceof Trust.Rejected)try{found=Trust.inspect(((Trust.Rejected)e).site);}catch(Exception unreadable){}
+            final java.security.cert.X509Certificate certificate=found;
+            runOnUiThread(()->{if(isDestroyed()||generation!=version)return;busy=false;body.removeView(spin);
+                if(certificate==null)error(e);else certificateWarning(((Trust.Rejected)e).site,certificate,()->call(task,done),()->error(e));});
+        }});}
+    /** The request never left the phone, so accepting simply runs it again. */
+    void certificateWarning(String site,java.security.cert.X509Certificate certificate,Runnable retry,Runnable refused){
+        final String print;
+        try{print=Trust.fingerprint(certificate.getEncoded());}catch(java.security.cert.CertificateException e){error(e);return;}
+        String known=Trust.accepted(site);
+        boolean changed=!known.isEmpty()&&!known.equals(print);
+        java.util.Date now=new java.util.Date();
+        java.text.SimpleDateFormat day=new java.text.SimpleDateFormat("yyyy-MM-dd",java.util.Locale.US);
+        String reason=changed?Work.t("شهادة السيرفر تغيّرت عن الشهادة التي وافقت عليها من قبل. اسأل مسؤول النظام قبل المتابعة.","The server certificate is different from the one you accepted before. Ask your administrator before continuing.")
+            :now.after(certificate.getNotAfter())||now.before(certificate.getNotBefore())?Work.t("شهادة السيرفر منتهية أو تاريخ الهاتف غير صحيح.","The server certificate has expired, or the phone date is wrong.")
+            :Work.t("شهادة السيرفر غير موثوقة على هذا الهاتف.","This phone does not trust the server certificate.");
+        String message=reason+"\n\n"+Work.t("إذا تابعت فقد يقرأ شخص على الشبكة كلمة المرور والبيانات. تابع فقط إذا كنت على شبكة الشركة وتعرف هذا السيرفر.","If you continue, someone on the network could read your password and data. Continue only on the company network and with a server you know.")
+            +"\n\n"+Work.t("السيرفر: ","Server: ")+ltr(site)
+            +"\n"+Work.t("صادرة إلى: ","Issued to: ")+ltr(certificate.getSubjectX500Principal().getName())
+            +"\n"+Work.t("صالحة حتى: ","Valid until: ")+ltr(day.format(certificate.getNotAfter()))
+            +"\n"+Work.t("البصمة SHA-256: ","SHA-256 fingerprint: ")+"\n"+ltr(print);
+        new AlertDialog.Builder(this).setTitle(changed?Work.t("تنبيه: شهادة السيرفر تغيّرت","Warning: server certificate changed"):Work.t("تنبيه: شهادة السيرفر غير موثوقة","Warning: untrusted server certificate"))
+            .setMessage(message).setCancelable(false)
+            .setPositiveButton(Work.t("رجوع","Go back"),(d,w)->refused.run())
+            .setNegativeButton(Work.t("متابعة رغم ذلك","Continue anyway"),(d,w)->{
+                try{Trust.accept(site,certificate);}catch(java.security.cert.CertificateException e){error(e);return;}
+                retry.run();
+            }).show();
+    }
+    private static String ltr(String value){return "\u2066"+value+"\u2069";}
     void error(Exception e){if(page==0 && !catalogLoaded && body.getChildCount()==0){
         label(body,Work.t("تعذّر تحميل صلاحيات الخدمات","Could not load access"),18,ink,true);
         button(body,Work.t("إعادة المحاولة","Retry"),this::refreshAccess,true);
@@ -119,7 +150,8 @@ public class Home extends Activity {
                     JSONObject reply=Api.fetch(site,"","/api/method/ping",null,null);
                     if("pong".equals(reply.optString("message")))return "";
                     return Work.t("استجابة غير متوقعة","Unexpected reply");
-                }catch(javax.net.ssl.SSLException e){return Work.t("تعذر التحقق من شهادة السيرفر","Certificate check failed");}
+                }catch(Trust.Rejected e){throw e;}
+                catch(javax.net.ssl.SSLException e){return Work.t("تعذر التحقق من شهادة السيرفر","Certificate check failed");}
                 catch(java.net.UnknownHostException e){return Work.t("تحقق من اسم السيرفر وشبكة الشركة","Check hostname and company network");}
                 catch(Exception e){return Work.t("تعذر الوصول إلى السيرفر","Server unavailable");}
             },value->{

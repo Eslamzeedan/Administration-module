@@ -35,6 +35,16 @@ public class ServiceDesk extends Activity {
         s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setSupportMultipleWindows(false);
         CookieManager cookies=CookieManager.getInstance();cookies.setAcceptThirdPartyCookies(web,false);
         web.setWebViewClient(new WebViewClient(){
+            /** Only the exact certificate accepted in the app may continue here. */
+            public void onReceivedSslError(WebView v,SslErrorHandler handler,android.net.http.SslError error){
+                try {
+                    byte[] encoded=android.net.http.SslCertificate.saveState(error.getCertificate()).getByteArray("x509-certificate");
+                    String known=Trust.accepted(Api.activeSite(ServiceDesk.this));
+                    if(encoded!=null&&!known.isEmpty()&&sameSite(Uri.parse(error.getUrl()))&&known.equals(Trust.fingerprint(encoded))){handler.proceed();return;}
+                } catch(java.security.cert.CertificateException ignored){}
+                handler.cancel();
+                Toast.makeText(ServiceDesk.this,Work.t("تعذر التحقق من شهادة السيرفر. ارجع إلى التطبيق وأعد المحاولة.","Certificate check failed. Go back to the app and try again."),Toast.LENGTH_LONG).show();
+            }
             public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return !sameSite(r.getUrl());}
             public WebResourceResponse shouldInterceptRequest(WebView v,WebResourceRequest r){
                 String scheme=r.getUrl().getScheme();
