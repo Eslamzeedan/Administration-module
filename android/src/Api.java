@@ -62,6 +62,7 @@ final class Api {
     static JSONObject fetch(String site,String sid,String path,JSONObject body,java.util.List<String> cookies) throws Exception {
         HttpURLConnection conn=(HttpURLConnection)new URL(site+path).openConnection();
         try {
+            if(conn instanceof javax.net.ssl.HttpsURLConnection)Trust.prepare((javax.net.ssl.HttpsURLConnection)conn,site);
             conn.setInstanceFollowRedirects(false); conn.setConnectTimeout(9000); conn.setReadTimeout(15000);
             conn.setRequestProperty("Accept","application/json");
             if(!sid.isEmpty())conn.setRequestProperty("Cookie","sid="+sid);
@@ -77,6 +78,9 @@ final class Api {
             if(status<200 || status>=300)throw new IOException(failure(status,conn.getErrorStream()));
             if(cookies!=null)for(java.util.Map.Entry<String,java.util.List<String>> h:conn.getHeaderFields().entrySet())if("Set-Cookie".equalsIgnoreCase(h.getKey()))cookies.addAll(h.getValue());
             return new JSONObject(read(conn.getInputStream()));
+        }catch(javax.net.ssl.SSLException e){
+            if(!(e instanceof Trust.Rejected)&&Trust.certificateProblem(e))throw new Trust.Rejected(site,e);
+            throw e;
         }finally{conn.disconnect();}
     }
     private static String read(InputStream input)throws IOException{

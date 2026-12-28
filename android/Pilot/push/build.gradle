@@ -11,8 +11,8 @@ android {
         applicationId 'com.eupegypt.administration.pilot'
         minSdk 26
         targetSdk 34
-        versionCode 20
-        versionName '1.15.0-pilot-push'
+        versionCode 21
+        versionName '1.15.1-pilot-push'
     }
 
     sourceSets.main {

@@ -1,3 +1,9 @@
+# Android 1.15.1 (code 21) — certificate warning
+
+- When the server certificate is not trusted, the app shows a warning with its owner, expiry date and SHA-256 fingerprint. The user can go back or continue anyway. The warning comes before the password or session is sent.
+- An accepted certificate is remembered for that server address and also covers alerts and Desk pages. A different certificate warns again, with a stronger message.
+- HTTPS connections with a trusted certificate behave as before. No server change.
+
 # 4.2.1 — one Administration entry that survives migrate
 
 - With `adm_single_navigation` set, the EuP Administration icon stays on the main desk after every migrate. The old v2 and v3 icons stay hidden.
