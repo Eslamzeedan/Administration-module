@@ -12,7 +12,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 OFFLINE = ROOT / "deploy/offline"
 SITE = "erp.eup-cairo.local"
-BRANCH = "release/administration-v4.2.0"
+BRANCH = "release/administration-v4.2.1"
 
 FAKE_FRAPPE = '''
 import json, os
@@ -21,7 +21,7 @@ from types import SimpleNamespace
 STATE = Path(os.environ["FAKE_STATE"])
 def state(): return json.loads(STATE.read_text())
 conf = {}
-def init(**kw): conf.update(maintenance_mode=state()["maintenance"])
+def init(**kw): conf.update(maintenance_mode=state()["maintenance"], **state().get("conf", {}))
 def connect(): pass
 def destroy(): pass
 def get_installed_apps(): return ["eup_administration"]
@@ -36,6 +36,7 @@ path = Path(os.environ["FAKE_STATE"]); state = json.loads(path.read_text()); arg
 state["calls"].append(" ".join(args))
 code = 0
 if "set-maintenance-mode" in args: state["maintenance"] = int(args[-1] == "on")
+if "set-config" in args: state.setdefault("conf", {{}})[args[-2]] = int(args[-1])
 for step in ("backup", "migrate", "build"):
     if step in args and state["fail"] == step: code = 9
 if "backup" in args and not code:
@@ -73,7 +74,7 @@ class OfflineUpdaterTests(unittest.TestCase):
         (self.app / "eup_administration/public/css/administration.css").write_text("a{}")
         base = self.commit("4.0.2")
         self.git("switch", "-qc", BRANCH)
-        self.target = self.commit("4.2.0")
+        self.target = self.commit("4.2.1")
         self.git("bundle", "create", "-q", str(self.package / "update.bundle"), f"{base}..{BRANCH}")
         self.git("switch", "-q", "main")
         self.git("branch", "-qD", BRANCH)
@@ -129,7 +130,7 @@ class OfflineUpdaterTests(unittest.TestCase):
     def test_upgrade_from_4_1_0(self):
         base = self.commit("4.1.0")
         self.git("switch", "-qc", BRANCH)
-        self.target = self.commit("4.2.0")
+        self.target = self.commit("4.2.1")
         self.git("bundle", "create", "-q", str(self.package / "update.bundle"), f"{base}..{BRANCH}")
         self.git("switch", "-q", "main")
         self.git("branch", "-qD", BRANCH)
@@ -138,7 +139,7 @@ class OfflineUpdaterTests(unittest.TestCase):
         self.seal()
         code, output = self.update("apply")
         self.assertEqual(code, 0, output)
-        self.assertIn("4.1.0 to 4.2.0", output)
+        self.assertIn("4.1.0 to 4.2.1", output)
         self.assertEqual(self.update("finish", self.backup(), EUP_RESTART_CONFIRMED="1")[0], 0)
         self.assertEqual(self.state()["maintenance"], 0)
 
@@ -153,6 +154,19 @@ class OfflineUpdaterTests(unittest.TestCase):
         code, output = self.update("finish", self.backup(), EUP_RESTART_CONFIRMED="1")
         self.assertEqual(code, 0, output)
         self.assertEqual(self.state()["maintenance"], 0)
+
+    def test_single_navigation_is_set_before_migrate_unless_already_chosen(self):
+        for conf, expected in (({}, 1), ({"adm_single_navigation": 0}, 0)):
+            with self.subTest(conf=conf):
+                self.state(conf=conf, calls=[])
+                code, output = self.update("apply")
+                self.assertEqual(code, 0, output)
+                self.assertEqual(self.state()["conf"], {"adm_single_navigation": expected})
+                calls = [call.split()[2] for call in self.state()["calls"] if call.startswith("--site")]
+                self.assertEqual("set-config" in calls, bool(expected))
+                if expected:
+                    self.assertLess(calls.index("set-config"), calls.index("migrate"))
+                self.git("reset", "-q", "--hard", "HEAD~1")
 
     def test_failed_migration_and_build_resume_from_the_same_backup(self):
         self.state(fail="migrate")

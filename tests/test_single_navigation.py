@@ -62,3 +62,28 @@ class TestSingleNavigation(TestCase):
         items = json.loads((app / 'workspace_sidebar/eup_administration.json').read_text())['items']
         report = [i for i in items if i.get('link_to') == 'ADM Errand Costs']
         self.assertEqual([i['link_type'] for i in report], ['Report'])
+
+    def saved_desks(self, layouts, roles, enabled=True):
+        module, _, fake = self.module(enabled)
+        written = {}
+        fake.db.table_exists = lambda name: True
+        fake.db.get_value = lambda *a, **kw: {'label': 'EuP Administration', 'hidden': 1, 'parent_icon': 'ERPNext'}
+        fake.db.set_value = lambda doctype, user, field, value, **kw: written.update({user: json.loads(value)})
+        fake.get_all = lambda *a, **kw: list(layouts.items())
+        fake.get_roles = lambda user: roles.get(user, [])
+        module.show_on_saved_desks()
+        return written
+
+    def test_saved_desks_gain_the_entry_for_module_users_only(self):
+        v3 = {'label': 'EuP Administration v3'}
+        own = {'label': 'Mine'}
+        folder = {'label': 'ERPNext', 'child_icons': [v3, own]}
+        written = self.saved_desks(
+            {'manager': json.dumps([folder, v3]), 'outsider': json.dumps([own]), 'default': '{}', 'broken': '{',
+             'empty': None},
+            {'manager': ['Administration Manager'], 'outsider': ['Sales User'], 'default': ['System Manager']})
+        self.assertEqual(written, {'manager': [{'label': 'ERPNext', 'child_icons': [own]},
+            {'label': 'EuP Administration', 'hidden': 0, 'parent_icon': None}]})
+
+    def test_saved_desks_are_untouched_without_opt_in(self):
+        self.assertEqual(self.saved_desks({'Administrator': '[{"label": "Mine"}]'}, {}, enabled=False), {})

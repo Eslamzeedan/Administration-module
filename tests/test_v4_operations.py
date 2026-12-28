@@ -174,6 +174,8 @@ class TestOperationActions(unittest.TestCase):
     def test_invalid_operation_numbers_are_validation_errors(self):
         validation_error = self._use_validation_errors()
         self.module.manager = lambda company: True
+        routing = types.ModuleType("eup_administration.department_routing")
+        routing.require_department = lambda *a: None
         cases = (
             ("ADM Preventive Plan", {"interval_days": -2}, "Interval days"),
             ("ADM Recurring Task", {"interval_days": -1}, "Interval days"),
@@ -187,7 +189,8 @@ class TestOperationActions(unittest.TestCase):
                 doc = self.module.Operation(doctype=doctype, company="A", **values)
                 doc.is_new = lambda: True
                 doc.get_doc_before_save = lambda: None
-                with self.assertRaisesRegex(validation_error, label):
+                with patch.dict(sys.modules, {routing.__name__: routing}), \
+                        self.assertRaisesRegex(validation_error, label):
                     doc.validate()
         self.assertFalse(self.saved)
 

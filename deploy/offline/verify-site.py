@@ -42,6 +42,8 @@ def main():
             Path(sys.argv[2]).write_text(json.dumps(records()), encoding="utf8")
         elif operation == "maintenance":
             print(int(bool(int(frappe.conf.get("maintenance_mode") or 0))))
+        elif operation == "navigation-unset":
+            print(int(frappe.conf.get("adm_single_navigation") is None))
         elif operation in {"verify", "records-match"}:
             previous = json.loads(Path(sys.argv[2]).read_text(encoding="utf8"))
             current = records()
@@ -49,14 +51,14 @@ def main():
                 raise SystemExit("Business record IDs differ from the pre-upgrade snapshot; inspect while in maintenance")
             if operation == "records-match":
                 return
-            if eup_administration.__version__ != "4.2.0":
-                raise SystemExit("Expected loaded version 4.2.0")
+            if eup_administration.__version__ != "4.2.1":
+                raise SystemExit("Expected loaded version 4.2.1")
             for name in ("ADM Submission Claim", "ADM Push Device"):
                 if not frappe.db.table_exists(name):
                     raise SystemExit(f"Missing table after migration: {name}")
             if not frappe.db.has_column("ADM Careem Ride", "runner"):
                 raise SystemExit("Missing column after migration: ADM Careem Ride.runner")
-            print("Business record IDs verified. EuP Administration is 4.2.0.")
+            print("Business record IDs verified. EuP Administration is 4.2.1.")
         else:
             raise SystemExit("Unknown verification operation")
     finally:

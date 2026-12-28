@@ -1,3 +1,11 @@
+# 4.2.1 — one Administration entry that survives migrate
+
+- With `adm_single_navigation` set, the EuP Administration icon stays on the main desk after every migrate. The old v2 and v3 icons stay hidden.
+- The sidebar links the ADM Errand Costs report from the module's own files, so migrate no longer drops it.
+- A one-time patch adds the entry to desks that Administration users and System Managers arranged themselves, and removes the old v2 and v3 icons from saved desks.
+- The offline updater sets `adm_single_navigation` to 1 before migrate, unless the site already sets it. `deploy/offline/check-desk.py` checks the result without changing anything.
+- No change to the Android app or to business records.
+
 # 4.2.0 — errand follow-up and Careem costs
 
 - Managers see assigned and started errands on the phone, hand them to another runner with a reason, or cancel them. The server rules are those Desk already used; department scope applies to the list.

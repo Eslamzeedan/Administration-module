@@ -5,7 +5,7 @@ umask 077
 pkg=$(cd -- "$(dirname -- "$0")" && pwd -P)
 mode=${1:-check}
 site=erp.eup-cairo.local
-branch=release/administration-v4.2.0
+branch=release/administration-v4.2.1
 # The installed commit this package starts from. A package for a site that already runs
 # 4.1.0 names that commit in base-commit.txt; without the file it starts from 4.0.2.
 base=488ad01bf8e2b701e4dcd743e1e81ce3fc7d9035
@@ -52,6 +52,8 @@ clean_tree() {
 upgrade() {
   trap 'stopped' EXIT
   [[ $(repo rev-parse HEAD) == "$target" ]] || repo merge --ff-only "$target"
+  # Without this setting the standard entry stays hidden behind the old v3 one. An explicit 0 is kept.
+  if [[ $(snapshot navigation-unset) == 1 ]]; then bench --site "$site" set-config adm_single_navigation 1; fi
   bench --site "$site" migrate
   bench build --app eup_administration
   bench --site "$site" clear-cache
@@ -92,7 +94,7 @@ abandoned() {
 if [[ $mode == resume || $mode == finish ]]; then
   [[ $# == 2 ]] || fail 'Pass the backup directory printed by apply'
   backup=$(realpath -- "$2")
-  [[ $backup == "$HOME"/eup-upgrade-backups/eup-4.2.0-* && -d $backup ]] || fail 'Backup directory is wrong'
+  [[ $backup == "$HOME"/eup-upgrade-backups/eup-4.2.1-* && -d $backup ]] || fail 'Backup directory is wrong'
 fi
 
 if [[ $mode == resume ]]; then
@@ -133,12 +135,12 @@ repo bundle verify "$pkg/update.bundle"
   fail 'Bundle does not contain the expected release'
 maintenance=$(snapshot preflight "$from")
 [[ $maintenance == 0 || $maintenance == 1 ]] || fail 'Site preflight did not complete'
-echo "Preflight passed for $site ($from to 4.2.0)."
+echo "Preflight passed for $site ($from to 4.2.1)."
 [[ $mode == apply ]] || exit 0
 read -r -p "Type $site to back up and upgrade: " confirmation
 [[ $confirmation == "$site" ]] || fail 'Cancelled'
 
-backup="$HOME/eup-upgrade-backups/eup-4.2.0-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+backup="$HOME/eup-upgrade-backups/eup-4.2.1-$(date -u +%Y%m%dT%H%M%SZ)-$$"
 mkdir -p -- "$backup/site"
 chmod 700 -- "$backup" "$backup/site"
 printf '%s\n' "$maintenance" > "$backup/maintenance-before.txt"
@@ -152,7 +154,7 @@ repo fetch --no-tags "$pkg/update.bundle" "refs/heads/$branch"
 [[ $(repo rev-parse FETCH_HEAD) == "$target" ]] || fail 'Fetched an unexpected commit'
 repo merge-base --is-ancestor "$base" "$target" || fail 'Release is not a fast-forward'
 repo diff --quiet "$base" "$target" -- "$css" || fail 'Bundled CSS differs; review local overrides'
-repo branch "eup-before-4.2.0-$(date -u +%Y%m%dT%H%M%SZ)-$$" "$base"
+repo branch "eup-before-4.2.1-$(date -u +%Y%m%dT%H%M%SZ)-$$" "$base"
 
 trap 'abandoned' EXIT
 bench --site "$site" set-maintenance-mode on
