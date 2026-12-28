@@ -51,14 +51,15 @@ def main():
                 raise SystemExit("Business record IDs differ from the pre-upgrade snapshot; inspect while in maintenance")
             if operation == "records-match":
                 return
-            if eup_administration.__version__ != "4.2.1":
-                raise SystemExit("Expected loaded version 4.2.1")
-            for name in ("ADM Submission Claim", "ADM Push Device"):
+            if eup_administration.__version__ != "4.3.0":
+                raise SystemExit("Expected loaded version 4.3.0")
+            for name in ("ADM Submission Claim", "ADM Push Device", "ADM Errand Area", "ADM Alert Log"):
                 if not frappe.db.table_exists(name):
                     raise SystemExit(f"Missing table after migration: {name}")
-            if not frappe.db.has_column("ADM Careem Ride", "runner"):
-                raise SystemExit("Missing column after migration: ADM Careem Ride.runner")
-            print("Business record IDs verified. EuP Administration is 4.2.1.")
+            for doctype, column in (("ADM Careem Ride", "runner"), ("ADM Service Request", "service_area")):
+                if not frappe.db.has_column(doctype, column):
+                    raise SystemExit(f"Missing column after migration: {doctype}.{column}")
+            print("Business record IDs verified. EuP Administration is 4.3.0.")
         else:
             raise SystemExit("Unknown verification operation")
     finally:

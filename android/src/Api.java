@@ -12,6 +12,11 @@ import org.json.*;
 final class Api {
     static final String LEGACY_SITE="http://192.168.64.110:8004", TRIPS="eup_administration.trip_portal.";
     static android.content.SharedPreferences prefs(Context c){return c.getSharedPreferences("session",0);}
+    /** The server answered, and refused. */
+    static final class Refused extends IOException {
+        final int status;
+        Refused(int status,String message){super(message);this.status=status;}
+    }
     static String activeSite(Context c){
         return prefs(c).getString("site",LEGACY_SITE);
     }
@@ -75,7 +80,7 @@ final class Api {
                 try(OutputStream o=conn.getOutputStream()){o.write(body.toString().getBytes("UTF-8"));}
             }
             int status=conn.getResponseCode();
-            if(status<200 || status>=300)throw new IOException(failure(status,conn.getErrorStream()));
+            if(status<200 || status>=300)throw new Refused(status,failure(status,conn.getErrorStream()));
             if(cookies!=null)for(java.util.Map.Entry<String,java.util.List<String>> h:conn.getHeaderFields().entrySet())if("Set-Cookie".equalsIgnoreCase(h.getKey()))cookies.addAll(h.getValue());
             return new JSONObject(read(conn.getInputStream()));
         }catch(javax.net.ssl.SSLException e){

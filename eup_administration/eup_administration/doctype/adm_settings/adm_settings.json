@@ -11,7 +11,12 @@
     "enable_email_notifications",
     "enable_nextcloud_links",
     "enable_auto_release_meetings",
-    "default_sla_minutes"
+    "default_sla_minutes",
+    "alerts_section",
+    "enable_expiry_alerts",
+    "expiry_alert_days",
+    "enable_daily_digest",
+    "alert_hour"
   ],
   "fields": [
     {
@@ -43,6 +48,36 @@
       "fieldtype": "Int",
       "label": "Default SLA Minutes",
       "default": "1440"
+    },
+    {
+      "fieldname": "alerts_section",
+      "label": "Alerts",
+      "fieldtype": "Section Break"
+    },
+    {
+      "fieldname": "enable_expiry_alerts",
+      "label": "Alert Managers Before Documents Expire",
+      "fieldtype": "Check",
+      "default": "1"
+    },
+    {
+      "fieldname": "expiry_alert_days",
+      "label": "Days Before Expiry",
+      "fieldtype": "Int",
+      "default": "30",
+      "description": "A contract with its own notice days uses those instead."
+    },
+    {
+      "fieldname": "enable_daily_digest",
+      "label": "Send Managers a Daily Summary",
+      "fieldtype": "Check",
+      "default": "1"
+    },
+    {
+      "fieldname": "alert_hour",
+      "label": "Send After Hour (0-23)",
+      "fieldtype": "Int",
+      "default": "8"
     }
   ],
   "permissions": [

@@ -25,6 +25,11 @@ public class Home extends Activity {
         Context app=getApplicationContext();
         foregroundRefresh=foregroundAlerts.scheduleWithFixedDelay(()->{
             try { Alerts.refreshInbox(app); } catch(Exception ignored) {}
+            if(Offline.count(app)>0)try {
+                int before=Offline.count(app);
+                Offline.flush(app,null);
+                if(Offline.count(app)<before)runOnUiThread(()->{if(!isDestroyed()&&page==16&&!busy)show(16);});
+            } catch(Exception ignored) {}
         },0,30,TimeUnit.SECONDS);
     }
     @Override protected void onPause(){
@@ -34,12 +39,12 @@ public class Home extends Activity {
     protected void attachBaseContext(Context base){super.attachBaseContext(Lang.wrap(base));}
     public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(ink);open(getIntent());}
     protected void onNewIntent(Intent i){super.onNewIntent(i);setIntent(i);open(i);}
-    void open(Intent i){if(Api.prefs(this).contains("token")){Alerts.enable(this);
+    void open(Intent i){if(Api.prefs(this).contains("token")){Alerts.enable(this);Offline.resume(this);
         String errand=i.getStringExtra("assigned_errand");
         if(errand!=null && Api.activeSite(this).equals(i.getStringExtra("site")) &&
                 Api.prefs(this).getString("user","").equals(i.getStringExtra("user"))){
             page=12;execution.open(Work.ERRAND,errand);
-        }else show(i.getBooleanExtra("inbox",false)?3:0);}else login();}
+        }else show(i.getBooleanExtra("inbox",false)?3:i.getBooleanExtra("unsent",false)?16:0);}else login();}
     public void onDestroy(){execution.clear();super.onDestroy();io.shutdownNow();foregroundAlerts.shutdownNow();}
     int dp(int n){return Math.round(getResources().getDisplayMetrics().density*n);}
     LinearLayout col(){LinearLayout x=new LinearLayout(this);x.setOrientation(1);return x;}
@@ -75,7 +80,8 @@ public class Home extends Activity {
             action(language,Lang.arabic()?"Switch to English":"التبديل إلى العربية",()->{Lang.toggle();recreate();});
         }
         if(tabs){ImageView account=icon(R.drawable.ic_user,ink);account.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);pad(account,12);head.addView(account,dp(48),dp(48));
-            action(account,Lang.s(R.string.ui_account),()->new AlertDialog.Builder(this).setTitle(Lang.s(R.string.ui_employee_account)).setMessage(Api.prefs(this).getString("user","")+"\n"+Api.activeSite(this)).setNeutralButton(Work.t("تحديث الصلاحيات","Reload access"),(d,w)->refreshAccess()).setNegativeButton(Lang.s(R.string.ui_back),null).setPositiveButton(Lang.s(R.string.ui_sign_out),(d,w)->logout()).show());}
+            action(account,Lang.s(R.string.ui_account),()->new AlertDialog.Builder(this).setTitle(Lang.s(R.string.ui_employee_account)).setMessage(Api.prefs(this).getString("user","")+"\n"+Api.activeSite(this)
+                +(Offline.count(this)==0?"":"\n\n"+RunnerTasks.unsentTitle(Offline.count(this))+"\n"+Work.t("إذا سجلت الخروج فستبقى على الهاتف وتُرسل عند دخولك بنفس الحساب.","If you sign out they stay on the phone and are sent when you sign in with this account."))).setNeutralButton(Work.t("تحديث الصلاحيات","Reload access"),(d,w)->refreshAccess()).setNegativeButton(Lang.s(R.string.ui_back),null).setPositiveButton(Lang.s(R.string.ui_sign_out),(d,w)->logout()).show());}
         ScrollView scroll=new ScrollView(this);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));body=col();pad(body,20);scroll.addView(body);
         if(page!=0||!tabs){label(body,title,25,ink,true);gap(body,14);}
         if(tabs){nav=new LinearLayout(this);nav.setBackgroundColor(-1);root.addView(nav);
@@ -128,7 +134,7 @@ public class Home extends Activity {
     void error(Exception e){if(page==0 && !catalogLoaded && body.getChildCount()==0){
         label(body,Work.t("تعذّر تحميل صلاحيات الخدمات","Could not load access"),18,ink,true);
         button(body,Work.t("إعادة المحاولة","Retry"),this::refreshAccess,true);
-    }String m=e.getMessage();new AlertDialog.Builder(this).setTitle(Lang.s(R.string.ui_could_not_complete_the_action)).setMessage(m!=null&&(m.matches("(?s).*?[ء-ي].*")||!(e instanceof java.io.IOException)||e.getClass()==java.io.IOException.class)?m:Lang.s(R.string.ui_check_your_company_network_connection_and_try_again)).setPositiveButton(Lang.s(R.string.ui_ok),null).show();}
+    }String m=e.getMessage();new AlertDialog.Builder(this).setTitle(Lang.s(R.string.ui_could_not_complete_the_action)).setMessage(m!=null&&(m.matches("(?s).*?[ء-ي].*")||!(e instanceof java.io.IOException)||e.getClass()==java.io.IOException.class||e instanceof Api.Refused)?m:Lang.s(R.string.ui_check_your_company_network_connection_and_try_again)).setPositiveButton(Lang.s(R.string.ui_ok),null).show();}
     void login(){servicesList=new JSONArray();isRunner=false;isDispatcher=false;runnerUnavailable=false;readable.clear();creatable.clear();catalogLoaded=false;page=-1;frame(Lang.s(R.string.ui_sign_in),false);LinearLayout c=card();
         label(c,Lang.s(R.string.ui_eup_egypt_account),20,ink,true);label(c,Work.t("عنوان السيستم","System address"),15,muted,false);gap(c,14);
         EditText server=field(c,"https://erp.example.com",android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
@@ -163,7 +169,7 @@ public class Home extends Activity {
         },false);
         EditText user=field(c,Lang.s(R.string.ui_email_address),33),pwd=field(c,Lang.s(R.string.ui_password),129);
         button(c,Lang.s(R.string.ui_log_in),()->{final String site;try{site=Api.address(server.getText().toString());}catch(IllegalArgumentException e){server.setError(e.getMessage());server.requestFocus();return;}String u=user.getText().toString().trim(),p=pwd.getText().toString();if(u.isEmpty()||p.isEmpty()){pwd.setError(Lang.s(R.string.ui_enter_your_account_details));return;}
-            call(()->{Api.login(this,site,u,p);return null;},o->{Alerts.enable(this);show(0);if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},7);});},true);}
+            call(()->{Api.login(this,site,u,p);return null;},o->{Alerts.enable(this);Offline.resume(this);show(0);if(Build.VERSION.SDK_INT>=33&&checkSelfPermission("android.permission.POST_NOTIFICATIONS")!=0)requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},7);});},true);}
     void logout(){String user=Api.prefs(this).getString("user","");String site=Api.activeSite(this);getSharedPreferences("connection",0).edit().putString("address",site).apply();try{String session=Api.sid(this);
         String binding=Api.prefs(this).getString("push_binding","");
         io.execute(()->{
@@ -175,14 +181,26 @@ public class Home extends Activity {
         });}catch(Exception ignored){}
         android.webkit.CookieManager.getInstance().removeAllCookies(null);
         android.webkit.WebStorage.getInstance().deleteAllData();
+        Offline.forget(this);getSystemService(JobScheduler.class).cancel(Offline.JOB);
         getSystemService(JobScheduler.class).cancel(Alerts.JOB);synchronized(Alerts.class){Api.prefs(this).edit().clear().commit();getSystemService(NotificationManager.class).cancelAll();}login();}
     private final java.util.Set<String> readable=new java.util.HashSet<>(), creatable=new java.util.HashSet<>();
     boolean canCreate(String key){return creatable.contains(key);}
     boolean canRead(String key){return readable.contains(key);}
     private boolean catalogLoaded;
     JSONArray servicesList=new JSONArray();
-    boolean isRunner,isDispatcher;
+    boolean isRunner,isDispatcher,hasSummary,offline;
     private JSONObject loadAccess() throws Exception {
+        try{
+            JSONObject access=askAccess();
+            if(!access.optBoolean("runnerUnavailable"))Offline.keepAccess(this,access);
+            return access;
+        }catch(Exception e){
+            JSONObject last=Offline.unreachable(e)&&Offline.available(this)?Offline.access(this):null;
+            if(last==null)throw e;
+            return last.put("offline",true);
+        }
+    }
+    private JSONObject askAccess() throws Exception {
         JSONArray list=Api.method(this,"eup_administration.mobile_catalog.catalog",null).getJSONArray("message");
         JSONObject result=new JSONObject().put("services",list);
         for(int i=0;i<list.length();i++){
@@ -191,6 +209,8 @@ public class Home extends Activity {
                 JSONObject tasks=Api.method(this,"eup_administration.mobile_errands.my_errands?bucket=due&offset=0",null).getJSONObject("message");
                 result.put("runner",tasks.optBoolean("runner"));
                 result.put("dispatcher",tasks.optBoolean("dispatcher"));
+                result.put("summary",tasks.optBoolean("summary"));
+                if(tasks.optBoolean("runner"))Offline.refresh(this);
             } catch(Exception unavailable) {
                 result.put("runnerUnavailable",true);
             }
@@ -208,11 +228,15 @@ public class Home extends Activity {
         servicesList=new JSONArray();
         isRunner=false;
         isDispatcher=false;
+        hasSummary=false;
+        offline=false;
         runnerUnavailable=false;
         call(this::loadAccess, result->{
             JSONObject access=(JSONObject)result;
             isRunner=access.optBoolean("runner");
             isDispatcher=access.optBoolean("dispatcher");
+            hasSummary=access.optBoolean("summary");
+            offline=access.optBoolean("offline");
             runnerUnavailable=access.optBoolean("runnerUnavailable");
             JSONArray rows=access.getJSONArray("services");
             servicesList=rows;
@@ -239,6 +263,9 @@ public class Home extends Activity {
         if(which>=7&&which<=9)new Work(this).queue(new String[]{"pending","mine","today"}[which-7],0);
         if(which==12 && isRunner)new RunnerTasks(this).show("due",0);
         if(which==15 && isDispatcher)new ErrandApprovals(this).running(0);
+        if(which==16)new RunnerTasks(this).unsent();
+        if(which==17 && hasSummary)new DailySummary(this).show();
+        if(which==18 && hasSummary)new ErrandGroups(this).show();
         if(which==13 && canCreate(Work.TRIP))newTrip();
         if(which==14 && canCreate(Work.ERRAND))new Errands(this).form();
         if(which==10)new Rooms(this).search();if(which==11)new Supplies(this).create();}
@@ -362,6 +389,7 @@ public class Home extends Activity {
         for(int i=0;i<rows.length();i++){JSONObject r=rows.getJSONObject(i);LinearLayout c=card();label(c,r.optInt("read")==0?Lang.s(R.string.ui_new):Lang.s(R.string.ui_read),14,red,true);
             label(c,Lang.systemLabel(android.text.Html.fromHtml(val(r,"subject"),0).toString()),18,ink,true);label(c,val(r,"document_name")+"   "+val(r,"creation").split("\\.")[0],14,muted,false);
             String kind=val(r,"document_type"),name=val(r,"document_name");
+            if(hasSummary&&kind.equals("Report")&&name.equals(DailySummary.REPORT))button(c,DailySummary.title(),()->call(()->Api.method(this,"frappe.desk.doctype.notification_log.notification_log.mark_as_read",new JSONObject().put("docname",val(r,"name"))),ignored->show(17)),false);
             if(kind.startsWith("ADM ")&&!name.isEmpty())button(c,Work.t("فتح الطلب","Open request"),()->call(()->Api.method(this,"frappe.desk.doctype.notification_log.notification_log.mark_as_read",new JSONObject().put("docname",val(r,"name"))),ignored->{if(Alerts.assignment(r))execution.open(kind,name);else new Work(this).detail(kind,name);}),false);
         }});}
     @Override public void onBackPressed(){if(busy)return;if(page>0)show(0);else super.onBackPressed();}

@@ -10,6 +10,7 @@
     "request_type",
     "purpose",
     "service_location",
+    "service_area",
     "priority",
     "needed_by",
     "requested_by",
@@ -61,6 +62,13 @@
       "label": "Destination / Service Location",
       "fieldtype": "Data",
       "reqd": 1
+    },
+    {
+      "fieldname": "service_area",
+      "label": "Area",
+      "fieldtype": "Link",
+      "options": "ADM Errand Area",
+      "description": "Optional. Left empty, the area is recognised from the location text."
     },
     {
       "fieldname": "priority",

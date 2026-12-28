@@ -2,6 +2,7 @@ package com.eupegypt.administration.stage;
 import android.app.*;
 import android.app.job.*;
 import android.content.*;
+import android.net.*;
 import android.os.Build;
 import org.json.*;
 
@@ -19,8 +20,17 @@ public class Alerts extends JobService {
         } catch (ReflectiveOperationException ignored) {
             // The offline build can run without Firebase.
         }
-        c.getSystemService(JobScheduler.class).schedule(new JobInfo.Builder(JOB,new ComponentName(c,Alerts.class))
-            .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(15*60*1000L).setPersisted(true).build());
+        c.getSystemService(JobScheduler.class).schedule(onAnyNetwork(new JobInfo.Builder(JOB,new ComponentName(c,Alerts.class)))
+            .setPeriodic(15*60*1000L).setPersisted(true).build());
+    }
+    /**
+     * NETWORK_TYPE_ANY waits for a network that Android has checked against the internet, so a job would
+     * never run on a company Wi-Fi without internet access, where the server itself is reachable.
+     */
+    static JobInfo.Builder onAnyNetwork(JobInfo.Builder job){
+        if(Build.VERSION.SDK_INT<28)return job.setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY);
+        return job.setRequiredNetwork(new NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+            .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build());
     }
     static boolean assignment(JSONObject row){
         return Work.ERRAND.equals(row.optString("document_type")) &&
@@ -68,7 +78,9 @@ public class Alerts extends JobService {
         worker=new Thread(()->{boolean retry=false;try{
             String user=Api.prefs(this).getString("user",""),s=Api.sid(this);
             if(!s.isEmpty()){JSONArray rows=Api.inbox(this,s,user);if(!Thread.currentThread().isInterrupted())sync(this,s,rows);}
-        }catch(Exception e){retry=true;}if(!Thread.currentThread().isInterrupted())jobFinished(p,retry);});
+            // The server answered, so saved runner steps can leave now instead of waiting for their own retry.
+            if(!s.isEmpty()&&!Thread.currentThread().isInterrupted())Offline.flush(this,null);
+        }catch(Offline.SignedOut e){}catch(Exception e){retry=true;}if(!Thread.currentThread().isInterrupted())jobFinished(p,retry);});
         worker.start();return true;
     }
     public boolean onStopJob(JobParameters p){if(worker!=null)worker.interrupt();return true;}

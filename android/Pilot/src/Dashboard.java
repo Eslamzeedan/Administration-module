@@ -36,6 +36,17 @@ final class Dashboard {
             ui.button(info,Work.t("تحديث الصلاحيات","Reload access"),ui::refreshAccess,true);
             return;
         }
+        if(ui.offline){
+            ui.gap(ui.body,12);
+            LinearLayout note=ui.card();
+            ui.label(note,Work.t("السيرفر غير متاح الآن. يمكنك متابعة مشاويرك المسندة، وتحتاج باقي الخدمات إلى اتصال.","The server is out of reach. You can continue your assigned errands; other services need a connection."),15,ui.red,true);
+            ui.button(note,Work.t("إعادة المحاولة","Retry"),ui::refreshAccess,false);
+        }
+        int unsent=Offline.count(ui);
+        if(unsent>0){
+            ui.gap(ui.body,12);
+            ui.button(ui.body,RunnerTasks.unsentTitle(unsent),()->ui.show(16),false);
+        }
         if(ui.isRunner){
             ui.gap(ui.body,12);
             ui.button(ui.body,Work.t("مشاويري المسندة","My assigned errands"),()->ui.show(12),true);
@@ -70,6 +81,10 @@ final class Dashboard {
         LinearLayout rows=ui.col();rows.setBackground(ui.panel());ui.body.addView(rows);
         item(rows,Work.title("pending"),R.drawable.ic_check,7);
         if(ui.isDispatcher){divider(rows);item(rows,ErrandApprovals.runningTitle(),R.drawable.ic_employee,15);}
+        if(ui.hasSummary){
+            divider(rows);item(rows,ErrandGroups.title(),R.drawable.ic_box,18);
+            divider(rows);item(rows,DailySummary.title(),R.drawable.ic_calendar,17);
+        }
         divider(rows);item(rows,Work.title("mine"),R.drawable.ic_grid,8);
         if(ui.canRead(Work.ERRAND)){divider(rows);item(rows,Lang.s(R.string.ui_runner_errands),R.drawable.ic_box,4);}
         divider(rows);item(rows,Work.title("today"),R.drawable.ic_car,9);

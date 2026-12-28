@@ -14,6 +14,7 @@ from frappe.utils import get_datetime, now_datetime
 from eup_administration.permissions import is_admin
 
 _transition = ContextVar('adm_runner_transition', default=False)
+_performed = ContextVar('adm_runner_performed', default=None)
 READ_TYPES = {'read', 'select', 'print', 'email', 'report', 'export'}
 REQUESTER_ROLES = {'Administration User', 'Administration Requester'}
 APPROVER_ROLE = 'Administration Department Approver'
@@ -27,6 +28,20 @@ def transition_context():
         yield
     finally:
         _transition.reset(token)
+
+
+@contextmanager
+def performed_at(moment):
+    """Record a step at the time it happened, for phones that were offline. Callers bound the time."""
+    token = _performed.set(moment)
+    try:
+        yield
+    finally:
+        _performed.reset(token)
+
+
+def step_time():
+    return _performed.get() or now_datetime()
 
 
 def reject(message):
@@ -314,7 +329,7 @@ def start_errand(name):
     doc = _load(name)
     _runner(doc)
     _require_status(doc, 'Assigned')
-    doc.started_at = doc.started_at or now_datetime()
+    doc.started_at = doc.started_at or step_time()
     doc.status = 'In Progress'
     return _save(doc)
 
@@ -352,7 +367,7 @@ def complete_errand(name, proof, notes):
     private_file(proof, doc.name)
     doc.completion_proof = proof
     doc.completion_notes = str(notes).strip()
-    doc.completed_at = now_datetime()
+    doc.completed_at = step_time()
     doc.status = 'Completed'
     return _save(doc)
 

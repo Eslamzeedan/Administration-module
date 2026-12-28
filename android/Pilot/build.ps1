@@ -30,7 +30,7 @@ Run "$jdk/bin/jar.exe" @('cf',"$build/classes.jar",'-C',"$build/classes",'.')
 Run "$bt/d8.bat" @('--min-api','26','--lib',$jar,'--output',"$build/dex","$build/classes.jar")
 Run "$jdk/bin/jar.exe" @('uf',"$build/app.apk",'-C',"$build/dex",'classes.dex')
 Run "$bt/zipalign.exe" @('-f','4',"$build/app.apk","$build/aligned.apk")
-$out=Join-Path (Split-Path $src) 'EuP-Pilot-1.15.1.apk'
+$out=Join-Path (Split-Path $src) 'EuP-Pilot-1.16.0.apk'
 Run "$bt/apksigner.bat" @('sign','--ks',$env:EUP_KEYSTORE,'--ks-key-alias',$env:EUP_KEY_ALIAS,'--ks-pass','env:EUP_KEYSTORE_PASSWORD','--out',$out,"$build/aligned.apk")
 Run "$bt/apksigner.bat" @('verify',$out)
 Write-Output $out

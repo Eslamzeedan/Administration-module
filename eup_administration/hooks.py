@@ -5,7 +5,7 @@ app_description = "Vehicle trips and meeting room bookings"
 app_email = "it@eupegypt.com"
 app_license = "MIT"
 required_apps = ["erpnext"]
-after_install = "eup_administration.install.setup"
+after_install = ["eup_administration.install.setup", "eup_administration.errand_areas.add_starting_areas"]
 after_migrate = "eup_administration.install.setup"
 permission_query_conditions = {
     "ADM Trip": "eup_administration.permissions.trip_query",
@@ -92,6 +92,7 @@ has_permission["ADM Shared Equipment"] = "eup_administration.v4.security.master_
 permission_query_conditions["ADM SLA Escalation"] = "eup_administration.v4.security.escalation_query"
 has_permission["ADM SLA Escalation"] = "eup_administration.v4.security.escalation_permission"
 scheduler_events["hourly"].append("eup_administration.v4.jobs.escalate")
+scheduler_events["hourly"].append("eup_administration.alerts.run")
 scheduler_events["daily"].append("eup_administration.v4.operations.recurring")
 permission_query_conditions["ADM Workflow Run"] = "eup_administration.v4.security.master_query"
 has_permission["ADM Workflow Run"] = "eup_administration.v4.security.master_permission"

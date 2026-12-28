@@ -1,6 +1,6 @@
-# EuP Administration 4.2.1
+# EuP Administration 4.3.0
 
-Fleet, meetings, runner services, supplies and administrative workflows for EuP Egypt on Frappe and ERPNext v16. `main` holds the current stable release. See [what changed](CHANGELOG.md) and the [release notes](RELEASE-4.2.1.md). To update an existing site without internet access, follow the [offline upgrade and rollback guide](deploy/offline/README-AR.md) (Arabic).
+Fleet, meetings, runner services, supplies and administrative workflows for EuP Egypt on Frappe and ERPNext v16. `main` holds the current stable release. See [what changed](CHANGELOG.md) and the [release notes](RELEASE-4.3.0.md). To update an existing site without internet access, follow the [offline upgrade and rollback guide](deploy/offline/README-AR.md) (Arabic).
 
 ## Android app 1.11-stage
 
@@ -16,7 +16,7 @@ From the bench directory, verify that Frappe and ERPNext are both v16 and that E
 SITE=your-site.example
 bench version
 bench --site "$SITE" list-apps
-bench get-app --branch v4.2.1 eup_administration https://github.com/Eslamzeedan/Administration-module.git
+bench get-app --branch v4.3.0 eup_administration https://github.com/Eslamzeedan/Administration-module.git
 bench --site "$SITE" backup --with-files
 bench --site "$SITE" install-app eup_administration
 bench --site "$SITE" set-config adm_single_navigation 1

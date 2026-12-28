@@ -19,8 +19,10 @@ final class Execution {
     void open(String kind,String name){
         clear();
         ui.frame(Work.type(kind),true);
-        ui.call(()->Api.method(ui,API+"task?kind="+Api.enc(kind)+"&name="+Api.enc(name),null).getJSONObject("message"),o->{
-            JSONObject r=(JSONObject)o;LinearLayout c=ui.card();Work work=new Work(ui);
+        ui.call(()->load(kind,name),o->{
+            JSONObject r=(JSONObject)o;Work work=new Work(ui);
+            if(r.optBoolean("offline"))new RunnerTasks(ui).offlineNote();
+            LinearLayout c=ui.card();
             ui.label(c,name+" · "+work.status(ui.val(r,"status")),15,ui.red,true);
             ui.label(c,ui.val(r,"purpose"),19,ui.ink,true);
             if(kind.equals(Work.TRIP)){
@@ -35,8 +37,13 @@ final class Execution {
             }
             if(kind.equals(Work.ERRAND)){
                 ui.label(c,ui.val(r,"location")+" · "+ui.val(r,"due"),16,ui.ink,false);
+                if(r.optInt("unsent")>0){
+                    String problem=ui.val(r,"problem");
+                    ui.label(c,problem.isEmpty()?t("محفوظ على الهاتف وينتظر الإرسال","Saved on the phone, waiting to be sent"):t("لم يقبله السيرفر: ","The server refused it: ")+problem,15,ui.red,true);
+                    ui.button(c,RunnerTasks.unsentTitle(r.optInt("unsent")),()->ui.show(16),false);
+                }
                 ui.label(c,t("مصاريف النقل: ","Transport cost: ")+ui.val(r,"total")+" "+ui.val(r,"currency"),16,ui.ink,true);
-                if(r.optBoolean("assigned")&&"Assigned".equals(r.optString("status")))ui.button(c,t("بدء المشوار","Start errand"),()->ui.call(()->Api.method(ui,"eup_administration.runner.start_errand",new JSONObject().put("name",name)),done->open(kind,name)),true);
+                if(r.optBoolean("assigned")&&"Assigned".equals(r.optString("status")))ui.button(c,t("بدء المشوار","Start errand"),()->start(name),true);
                 if(r.optBoolean("assigned")&&"In Progress".equals(r.optString("status"))){
                     ui.button(c,t("تسجيل مصروف وإيصال","Record fare and receipt"),()->form(name,true),true);
                     ui.button(c,r.optInt("rides")>0?t("إثبات التنفيذ","Submit completion proof"):t("إنهاء بلا رحلة كريم","Finish without a Careem ride"),()->form(name,false),false);
@@ -68,14 +75,50 @@ final class Execution {
         ui.button(c,t("إرسال","Submit"),()->{
             Uri source=selected;String from=ride?pickup.getText().toString().trim():"",to=ride?dropoff.getText().toString().trim():"",amount=ride?fare.getText().toString():"",comment=ride?"":notes.getText().toString().trim();
             if(source==null||(ride&&(from.isEmpty()||to.isEmpty()||amount.isEmpty()||date[0].isEmpty()))||(!ride&&comment.isEmpty())){ui.error(new IOException(t("أكمل الحقول واختر صورة","Complete the fields and select an image")));return;}
-            ui.call(()->Api.method(ui,API+"evidence",new JSONObject().put("name",name).put("action",ride?"ride":"complete").put("image",encoded(source)).put("pickup",from).put("dropoff",to).put("ridden_at",date[0]).put("fare",amount).put("notes",comment)),done->open(Work.ERRAND,name));
+            ui.call(()->{
+                JSONObject fields=new JSONObject().put("pickup",from).put("dropoff",to).put("ridden_at",date[0]).put("fare",amount).put("notes",comment);
+                return step(name,ride?"ride":"complete",fields,image(source));
+            },sent->finished(name,sent));
         },true);
     }
-    String encoded(Uri uri)throws Exception{
+    /** The server's answer, or the phone's copy of this runner's errand when the server is out of reach. */
+    private JSONObject load(String kind,String name)throws Exception{
+        try{
+            JSONObject task=Api.method(ui,API+"task?kind="+Api.enc(kind)+"&name="+Api.enc(name),null).getJSONObject("message");
+            if(!kind.equals(Work.ERRAND))return task;
+            Offline.remember(ui,task);
+            return Offline.withUnsent(ui,task);
+        }catch(Exception e){
+            JSONObject copy=kind.equals(Work.ERRAND)&&Offline.unreachable(e)?Offline.task(ui,name):null;
+            if(copy==null)throw e;
+            return copy.put("offline",true);
+        }
+    }
+    void start(String name){ui.call(()->step(name,"start",new JSONObject(),null),sent->finished(name,sent));}
+    /** Returns true when the server has the step, false when it waits on the phone. */
+    private Object step(String name,String action,JSONObject fields,byte[] image)throws Exception{
+        if(Offline.available(ui))return Offline.submit(ui,name,action,fields,image);
+        fields.put("name",name);  // A server before 4.3.0 takes the same steps, online only.
+        if(action.equals("start"))Api.method(ui,"eup_administration.runner.start_errand",fields);
+        else Api.method(ui,API+"evidence",fields.put("action",action).put("image",android.util.Base64.encodeToString(image,android.util.Base64.NO_WRAP)));
+        return true;
+    }
+    private void finished(String name,Object sent){
+        if(!(Boolean)sent)Toast.makeText(ui,t("لا يوجد اتصال بالسيرفر. تم الحفظ على الهاتف وسيُرسل عند عودة الاتصال.","The server is out of reach. Saved on the phone; it will be sent when the connection returns."),Toast.LENGTH_LONG).show();
+        open(Work.ERRAND,name);
+    }
+    /** Checks what the server would check, because it may see the image only hours later. */
+    private byte[] image(Uri uri)throws Exception{
         try(InputStream in=ui.getContentResolver().openInputStream(uri);ByteArrayOutputStream out=new ByteArrayOutputStream()){
             byte[] buf=new byte[32768];int count;
             while((count=in.read(buf))!=-1){if(out.size()+count>8*1024*1024)throw new IOException(t("الحد الأقصى 8 ميجابايت","Maximum file size is 8 MB"));out.write(buf,0,count);}
-            return android.util.Base64.encodeToString(out.toByteArray(),android.util.Base64.NO_WRAP);
+            byte[] data=out.toByteArray();
+            android.graphics.BitmapFactory.Options size=new android.graphics.BitmapFactory.Options();
+            size.inJustDecodeBounds=true;
+            android.graphics.BitmapFactory.decodeByteArray(data,0,data.length,size);
+            if(!"image/jpeg".equals(size.outMimeType)&&!"image/png".equals(size.outMimeType)||(long)size.outWidth*size.outHeight>50_000_000)
+                throw new IOException(t("اختر صورة JPEG أو PNG صالحة","Select a valid JPEG or PNG image"));
+            return data;
         }
     }
     void pick(boolean capture){
