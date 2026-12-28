@@ -15,6 +15,7 @@ final class ServiceSearch {
             case "ADM Meeting Booking":return "حجز قاعة اجتماع قاعات حجز غرفة اجتماعات room reservation";
             case "ADM Supply Request":return "طلب مستلزمات ادوات مكتبية مخزن صرف stationery supplies";
             case "ADM Facility Ticket":return "بلاغ عطل صيانة مرافق facilities repair";
+            case "ADM Errand Costs":return "تقرير مشاوير مناديب كريم مصاريف مصروفات تكلفة careem cost errands report";
             default:return "";
         }
     }

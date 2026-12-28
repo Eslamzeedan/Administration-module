@@ -11,8 +11,8 @@ android {
         applicationId 'com.eupegypt.administration.pilot'
         minSdk 26
         targetSdk 34
-        versionCode 18
-        versionName '1.14-pilot-push'
+        versionCode 20
+        versionName '1.15.0-pilot-push'
     }
 
     sourceSets.main {
@@ -30,7 +30,12 @@ android {
         }
     }
     buildTypes {
-        debug { signingConfig signingConfigs.pilot }
+        // Staff phones get the release type only: a debug build lets anyone with a
+        // USB cable read the app's private data. Build with: gradle assembleRelease
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.pilot
+        }
     }
 }
 

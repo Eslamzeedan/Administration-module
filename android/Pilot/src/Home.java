@@ -25,7 +25,7 @@ public class Home extends Activity {
         Context app=getApplicationContext();
         foregroundRefresh=foregroundAlerts.scheduleWithFixedDelay(()->{
             try { Alerts.refreshInbox(app); } catch(Exception ignored) {}
-        },0,5,TimeUnit.SECONDS);
+        },0,30,TimeUnit.SECONDS);
     }
     @Override protected void onPause(){
         if(foregroundRefresh!=null)foregroundRefresh.cancel(true);
@@ -98,7 +98,7 @@ public class Home extends Activity {
         label(body,Work.t("تعذّر تحميل صلاحيات الخدمات","Could not load access"),18,ink,true);
         button(body,Work.t("إعادة المحاولة","Retry"),this::refreshAccess,true);
     }String m=e.getMessage();new AlertDialog.Builder(this).setTitle(Lang.s(R.string.ui_could_not_complete_the_action)).setMessage(m!=null&&(m.matches("(?s).*?[ء-ي].*")||!(e instanceof java.io.IOException)||e.getClass()==java.io.IOException.class)?m:Lang.s(R.string.ui_check_your_company_network_connection_and_try_again)).setPositiveButton(Lang.s(R.string.ui_ok),null).show();}
-    void login(){servicesList=new JSONArray();isRunner=false;runnerUnavailable=false;readable.clear();creatable.clear();catalogLoaded=false;page=-1;frame(Lang.s(R.string.ui_sign_in),false);LinearLayout c=card();
+    void login(){servicesList=new JSONArray();isRunner=false;isDispatcher=false;runnerUnavailable=false;readable.clear();creatable.clear();catalogLoaded=false;page=-1;frame(Lang.s(R.string.ui_sign_in),false);LinearLayout c=card();
         label(c,Lang.s(R.string.ui_eup_egypt_account),20,ink,true);label(c,Work.t("عنوان السيستم","System address"),15,muted,false);gap(c,14);
         EditText server=field(c,"https://erp.example.com",android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
         server.setTextDirection(View.TEXT_DIRECTION_LTR);server.setText(Api.lastSite(this));
@@ -149,7 +149,7 @@ public class Home extends Activity {
     boolean canRead(String key){return readable.contains(key);}
     private boolean catalogLoaded;
     JSONArray servicesList=new JSONArray();
-    boolean isRunner;
+    boolean isRunner,isDispatcher;
     private JSONObject loadAccess() throws Exception {
         JSONArray list=Api.method(this,"eup_administration.mobile_catalog.catalog",null).getJSONArray("message");
         JSONObject result=new JSONObject().put("services",list);
@@ -158,6 +158,7 @@ public class Home extends Activity {
             try {
                 JSONObject tasks=Api.method(this,"eup_administration.mobile_errands.my_errands?bucket=due&offset=0",null).getJSONObject("message");
                 result.put("runner",tasks.optBoolean("runner"));
+                result.put("dispatcher",tasks.optBoolean("dispatcher"));
             } catch(Exception unavailable) {
                 result.put("runnerUnavailable",true);
             }
@@ -174,10 +175,12 @@ public class Home extends Activity {
         frame("",true);
         servicesList=new JSONArray();
         isRunner=false;
+        isDispatcher=false;
         runnerUnavailable=false;
         call(this::loadAccess, result->{
             JSONObject access=(JSONObject)result;
             isRunner=access.optBoolean("runner");
+            isDispatcher=access.optBoolean("dispatcher");
             runnerUnavailable=access.optBoolean("runnerUnavailable");
             JSONArray rows=access.getJSONArray("services");
             servicesList=rows;
@@ -203,6 +206,7 @@ public class Home extends Activity {
         if(which==1)trips(false,0);if(which==2)new Catalog(this).show();if(which==3)inbox();if(which==4)new Errands(this).list(0);if(which==5)services();if(which==6)new ErrandApprovals(this).list(0);
         if(which>=7&&which<=9)new Work(this).queue(new String[]{"pending","mine","today"}[which-7],0);
         if(which==12 && isRunner)new RunnerTasks(this).show("due",0);
+        if(which==15 && isDispatcher)new ErrandApprovals(this).running(0);
         if(which==13 && canCreate(Work.TRIP))newTrip();
         if(which==14 && canCreate(Work.ERRAND))new Errands(this).form();
         if(which==10)new Rooms(this).search();if(which==11)new Supplies(this).create();}

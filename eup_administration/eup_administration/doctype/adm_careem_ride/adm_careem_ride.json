@@ -11,7 +11,8 @@
     "booking_reference",
     "ridden_at",
     "fare",
-    "receipt"
+    "receipt",
+    "runner"
   ],
   "fields": [
     {
@@ -49,6 +50,14 @@
       "label": "Private Receipt",
       "fieldtype": "Attach",
       "reqd": 1
+    },
+    {
+      "fieldname": "runner",
+      "label": "Runner",
+      "fieldtype": "Link",
+      "options": "User",
+      "ignore_user_permissions": 1,
+      "read_only": 1
     }
   ],
   "permissions": [],

@@ -353,3 +353,17 @@ Upcoming departures,رحلات مقررة اليوم
 Trips in progress,رحلات جارية
 No trips,لا توجد رحلات
 Showing the first 50 trips,يتم عرض أول 50 رحلة
+"ADM Errand Costs","مشاوير المناديب وتكلفة كريم"
+"Errand Costs","مشاوير المناديب وتكلفة كريم"
+"Month","الشهر"
+"Department","القسم"
+"Currency","العملة"
+"Group By","التجميع حسب"
+"Department, Runner and Month","القسم والمندوب والشهر"
+"Completed Errands","المشاوير المنفذة"
+"Average Execution (Hours)","متوسط التنفيذ (ساعات)"
+"Completed Late","نُفذت بعد الموعد"
+"Without Careem","بلا رحلة كريم"
+"Careem Rides","رحلات كريم"
+"Careem Cost","تكلفة كريم"
+"Average Fare","متوسط الأجرة"

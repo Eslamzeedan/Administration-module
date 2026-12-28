@@ -1,3 +1,12 @@
+# 4.2.0 — errand follow-up and Careem costs
+
+- Managers see assigned and started errands on the phone, hand them to another runner with a reason, or cancel them. The server rules are those Desk already used; department scope applies to the list.
+- New report ADM Errand Costs, for managers: finished errands, average execution time, late errands, rides and Careem cost by department, runner and month. Finished errands count on the completion date and rides on the ride date.
+- Each Careem ride records the runner who took it, so a handover does not move earlier costs to the new runner. A patch fills this in for existing rides from the receipt's uploader.
+- A cancellation reason given before the errand starts is kept in its history.
+- The offline updater can start from 4.0.2, or from 4.1.0 when the package names that commit in `base-commit.txt`.
+- Android 1.15.0 (code 20). On an older server the new phone screen stays hidden.
+
 # 4.1.0rc1 — review fixes
 
 - Stock issues, counts and reconciliations read the locked ledger balance, so concurrent postings cannot oversell. Adds an item/location index.
@@ -61,4 +70,8 @@ Input archive SHA256: 4bb17e52fb862c324d4c555e8c2ff960e143f3d57585c782bb6124dd40
 
 ## 4.1.0
 
-Stage-validated administration workflows, stock concurrency protection, transaction-safe mobile request replay, and optional Firebase notifications. Android 1.14 provides improved errands, permissions feedback, and replay protection.
+Stage-validated administration workflows, stock concurrency protection, transaction-safe mobile request replay, and optional Firebase notifications. Android 1.14.1 provides improved errands, permissions feedback, and replay protection.
+
+- Phone notices ring for every new notice, and the open app checks the inbox every 30 seconds instead of 5.
+- The Pilot push build uses the release type. Missing `firebase-admin` is reported once a day in the Error Log instead of failing a job per notice.
+- The offline updater can resume after a failed migration, restores service when it stops before the backup completes, and refuses to finish until the bench has restarted.

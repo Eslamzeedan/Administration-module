@@ -35,22 +35,28 @@ def main():
         if frappe.conf.get("adm_fcm_project_id") == "eup-administration":
             raise SystemExit("Stage Firebase configuration was found on production")
         if operation == "preflight":
-            if eup_administration.__version__ != "4.0.2":
-                raise SystemExit("Expected installed code version 4.0.2")
+            if eup_administration.__version__ != sys.argv[2]:
+                raise SystemExit(f"Expected installed code version {sys.argv[2]}")
             print(int(bool(int(frappe.conf.get("maintenance_mode") or 0))))
         elif operation == "record":
             Path(sys.argv[2]).write_text(json.dumps(records()), encoding="utf8")
-        elif operation == "verify":
+        elif operation == "maintenance":
+            print(int(bool(int(frappe.conf.get("maintenance_mode") or 0))))
+        elif operation in {"verify", "records-match"}:
             previous = json.loads(Path(sys.argv[2]).read_text(encoding="utf8"))
             current = records()
             if any(current.get(doctype) != signature for doctype, signature in previous.items()):
                 raise SystemExit("Business record IDs differ from the pre-upgrade snapshot; inspect while in maintenance")
-            if eup_administration.__version__ != "4.1.0":
-                raise SystemExit("Expected loaded version 4.1.0")
+            if operation == "records-match":
+                return
+            if eup_administration.__version__ != "4.2.0":
+                raise SystemExit("Expected loaded version 4.2.0")
             for name in ("ADM Submission Claim", "ADM Push Device"):
                 if not frappe.db.table_exists(name):
                     raise SystemExit(f"Missing table after migration: {name}")
-            print("Business record IDs verified. EuP Administration is 4.1.0.")
+            if not frappe.db.has_column("ADM Careem Ride", "runner"):
+                raise SystemExit("Missing column after migration: ADM Careem Ride.runner")
+            print("Business record IDs verified. EuP Administration is 4.2.0.")
         else:
             raise SystemExit("Unknown verification operation")
     finally:

@@ -36,6 +36,7 @@ GROUPS = {
         "Notification Outbox": "صندوق إرسال الإشعارات"},
     "التقارير": {
         "Department Consumption": "استهلاك الأقسام", "Fleet Costs": "تكاليف الأسطول",
+        "Errand Costs": "مشاوير المناديب وتكلفة كريم",
         "Low Stock": "الأصناف منخفضة المخزون", "Meeting Utilization": "استخدام قاعات الاجتماعات",
         "Renewals and Service": "التجديدات والصيانة", "Trip Register": "سجل الرحلات"},
     "لوحات الإدارة": {

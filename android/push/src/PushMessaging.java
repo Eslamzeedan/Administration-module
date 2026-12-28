@@ -12,9 +12,12 @@ import org.json.JSONObject;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 public final class PushMessaging extends FirebaseMessagingService {
     private static final ExecutorService registry = Executors.newSingleThreadExecutor();
+    private static final ExecutorService inbox = Executors.newSingleThreadExecutor();
 
     public static void refresh(Context context) {
         Context app = context.getApplicationContext();
@@ -53,15 +56,28 @@ public final class PushMessaging extends FirebaseMessagingService {
         register(getApplicationContext(), token);
     }
 
+    private static boolean accepts(Context context, RemoteMessage message) {
+        String binding = Api.prefs(context).getString("push_binding", "");
+        return !binding.isEmpty() && binding.equals(message.getData().get("binding"))
+                && "administration_notice".equals(message.getData().get("kind"))
+                && Api.prefs(context).contains("token");
+    }
+
     @Override public void onMessageReceived(RemoteMessage message) {
         Context context = Lang.wrap(this);
+        if (!accepts(context, message)) return;
+        Alerts.ensureChannel(context);
+        // The inbox records which notices already rang, so the periodic check stays quiet about them.
+        Future<?> refresh = inbox.submit(() -> { Alerts.refreshInbox(context); return null; });
+        try {
+            refresh.get(8, TimeUnit.SECONDS);
+            return;
+        } catch (Exception unavailable) {
+            refresh.cancel(true);
+        }
+        // The inbox is unreachable from here; still tell the user that something arrived.
         synchronized (Alerts.class) {
-            String binding = Api.prefs(context).getString("push_binding", "");
-            if (binding.isEmpty() || !binding.equals(message.getData().get("binding"))
-                    || !"administration_notice".equals(message.getData().get("kind"))
-                    || !Api.prefs(context).contains("token")) return;
-
-            Alerts.ensureChannel(context);
+            if (!accepts(context, message)) return;  // Signed out while waiting.
             NotificationManager notifications = context.getSystemService(NotificationManager.class);
             if (!notifications.areNotificationsEnabled()) return;
             Intent inbox = new Intent(context, Home.class).putExtra("inbox", true)
@@ -73,7 +89,7 @@ public final class PushMessaging extends FirebaseMessagingService {
                     .setContentTitle(Lang.s(R.string.ui_eup_egypt_administration))
                     .setContentText(Work.t("عندك إشعار إداري جديد", "You have a new administration notice"))
                     .setVisibility(Notification.VISIBILITY_PRIVATE)
-                    .setOnlyAlertOnce(true).setAutoCancel(true).setContentIntent(open).build());
+                    .setAutoCancel(true).setContentIntent(open).build());
         }
     }
 }

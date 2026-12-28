@@ -52,14 +52,16 @@ public class Alerts extends JobService {
             n.notify(51,new Notification.Builder(c,"workflow").setSmallIcon(android.R.drawable.ic_dialog_email)
                 .setContentTitle(Lang.s(R.string.ui_eup_egypt_administration)).setContentText(Lang.s(R.string.ui_new_notifications)+count+")")
                 .setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true)
-                .setOnlyAlertOnce(true).setContentIntent(PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE)).build());
+                .setContentIntent(PendingIntent.getActivity(c,0,open,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE)).build());
         }
         Api.prefs(c).edit().putString("latest",newest).apply();
     }
     static void refreshInbox(Context c) throws Exception {
         String user=Api.prefs(c).getString("user","");
         String session=Api.sid(c);
-        if(!session.isEmpty()) sync(c,session,Api.inbox(c,session,user));
+        if(session.isEmpty())return;
+        JSONArray rows=Api.inbox(c,session,user);
+        if(!Thread.currentThread().isInterrupted())sync(c,session,rows);
     }
     volatile Thread worker;
     public boolean onStartJob(JobParameters p){

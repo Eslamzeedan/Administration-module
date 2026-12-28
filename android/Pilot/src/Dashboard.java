@@ -69,6 +69,7 @@ final class Dashboard {
         ui.gap(ui.body,16);ui.label(ui.body,Lang.s(R.string.ui_follow_up),19,ui.ink,true);ui.gap(ui.body,8);
         LinearLayout rows=ui.col();rows.setBackground(ui.panel());ui.body.addView(rows);
         item(rows,Work.title("pending"),R.drawable.ic_check,7);
+        if(ui.isDispatcher){divider(rows);item(rows,ErrandApprovals.runningTitle(),R.drawable.ic_employee,15);}
         divider(rows);item(rows,Work.title("mine"),R.drawable.ic_grid,8);
         if(ui.canRead(Work.ERRAND)){divider(rows);item(rows,Lang.s(R.string.ui_runner_errands),R.drawable.ic_box,4);}
         divider(rows);item(rows,Work.title("today"),R.drawable.ic_car,9);

@@ -1,6 +1,7 @@
 """Send a private, content-free mobile signal after a notice commits."""
 from datetime import timedelta
 import hashlib
+from importlib.util import find_spec
 import re
 
 import frappe
@@ -12,8 +13,39 @@ TOKEN = re.compile(r"[A-Za-z0-9:_-]{20,2048}")
 BINDING = re.compile(r"[0-9a-f]{32}")
 
 
+MISSING_LIBRARY = "Firebase push is configured but firebase-admin is not installed"
+
+
 def enabled():
     return bool(frappe.conf.get("adm_fcm_project_id"))
+
+
+def ready():
+    """Push is configured and can be sent. In-app notices never depend on this."""
+    if not enabled():
+        return False
+    if find_spec("firebase_admin"):
+        return True
+    # One visible entry a day, instead of a failed background job for every notice.
+    if frappe.cache.set(frappe.cache.make_key("eup_push_library_missing"), 1, ex=86400, nx=True):
+        frappe.log_error(title=MISSING_LIBRARY, defer_insert=True, message=(
+            "Notices still appear inside the app. To enable push, run in the bench folder: "
+            "./env/bin/pip install 'firebase-admin>=7,<8', then: bench restart"))
+    return False
+
+
+def check_setup():
+    """For the administrator: bench --site SITE execute eup_administration.mobile_push.check_setup"""
+    if not enabled():
+        return "Firebase push is off: adm_fcm_project_id is not set"
+    if not find_spec("firebase_admin"):
+        return MISSING_LIBRARY
+    import google.auth
+    try:
+        google.auth.default(scopes=["https://www.googleapis.com/auth/firebase.messaging"])
+    except Exception as error:
+        return f"Firebase server credentials cannot be loaded ({type(error).__name__})"
+    return "Ready. Workers need the same credentials in their own environment"
 
 
 def _valid_binding(binding):
@@ -24,7 +56,7 @@ def _valid_binding(binding):
 @frappe.whitelist(methods=["POST"])
 def register(token, binding):
     """Bind the installation to the authenticated user, never a supplied user ID."""
-    if not enabled():
+    if not ready():
         return {"enabled": False}
     _valid_binding(binding)
     if not isinstance(token, str) or not TOKEN.fullmatch(token):
@@ -49,13 +81,13 @@ def unregister(binding):
 
 
 def queue_notice(doc, method=None):
-    if not enabled() or doc.app != "eup_administration" or not doc.for_user:
+    if doc.app != "eup_administration" or not doc.for_user or not ready():
         return
     frappe.enqueue("eup_administration.mobile_push.send_notice", notice=doc.name, queue=frappe.conf.get("adm_fcm_queue", "default"), enqueue_after_commit=True)
 
 
 def send_notice(notice):
-    if not enabled():
+    if not ready():
         return
     row = frappe.db.get_value("Notification Log", notice, ["app", "for_user", "read"], as_dict=True)
     if not row or row.app != "eup_administration" or row.read:

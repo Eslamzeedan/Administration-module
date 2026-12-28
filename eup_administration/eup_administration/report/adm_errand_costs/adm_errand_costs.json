@@ -1,0 +1,18 @@
+{
+  "doctype": "Report",
+  "name": "ADM Errand Costs",
+  "report_name": "ADM Errand Costs",
+  "ref_doctype": "ADM Service Request",
+  "module": "EuP Administration",
+  "is_standard": "Yes",
+  "report_type": "Script Report",
+  "add_total_row": 0,
+  "roles": [
+    {
+      "role": "Administration Manager"
+    },
+    {
+      "role": "System Manager"
+    }
+  ]
+}

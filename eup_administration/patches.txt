@@ -6,3 +6,4 @@ eup_administration.patches.v2_0.add_indexes
 eup_administration.patches.v4_1.repair_request_registry
 eup_administration.patches.v4_1.index_consumable_ledger
 eup_administration.patches.v4_1.attach_ride_receipts
+eup_administration.patches.v4_2.set_ride_runner

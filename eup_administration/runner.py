@@ -152,7 +152,7 @@ def attach_receipt(file, request_name):
 
 
 def ride_signature(doc):
-    return [(r.pickup, r.dropoff, r.booking_reference, str(r.fare), r.receipt, str(r.ridden_at))
+    return [(r.pickup, r.dropoff, r.booking_reference, str(r.fare), r.receipt, str(r.ridden_at), r.get('runner') or '')
             for r in doc.get('rides') or []]
 
 
@@ -337,7 +337,7 @@ def add_careem_ride(name, pickup, dropoff, ridden_at, fare, receipt, booking_ref
         frappe.throw('Maximum 20 Careem rides')
     attach_receipt(file, doc.name)
     doc.append('rides', dict(pickup=str(pickup).strip(), dropoff=str(dropoff).strip(),
-                             ridden_at=ridden_at, fare=float(fare), receipt=receipt,
+                             ridden_at=ridden_at, fare=float(fare), receipt=receipt, runner=frappe.session.user,
                              booking_reference=str(booking_reference or '').strip()))
     return _save(doc)
 
@@ -379,12 +379,12 @@ def cancel_request(name, reason=None):
         if doc.status not in {'Draft', 'Pending Approval'}:
             reject('Only Administration Manager can cancel an approved request')
     started = doc.status == 'In Progress'
-    if started:
-        reason = _reason(reason)
+    reason = _reason(reason) if started or str(reason or '').strip() else None
     doc.status = 'Cancelled'
     result = _save(doc)
-    if started:
-        doc.add_comment('Info', 'Cancelled after start: ' + frappe.utils.escape_html(reason))
+    if reason:
+        doc.add_comment('Info', ('Cancelled after start: ' if started else 'Cancelled: ')
+                        + frappe.utils.escape_html(reason))
     return result
 
 

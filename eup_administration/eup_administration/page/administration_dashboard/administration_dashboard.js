@@ -36,7 +36,9 @@ frappe.pages["administration-dashboard"].on_page_load = function(wrapper) {
             }
             const reports = ui.section(body,__("Reports"),__("Explore the details for this period."));
             const links = $('<div class="adm-toolbar" style="margin-top:16px"></div>').appendTo(reports);
-            for (const name of ["ADM Trip Register","ADM Fleet Costs","ADM Meeting Utilization","ADM Renewals and Service"])
+            const names = ["ADM Trip Register","ADM Fleet Costs","ADM Meeting Utilization","ADM Renewals and Service"];
+            if (frappe.user.has_role(["Administration Manager","System Manager"])) names.push("ADM Errand Costs");
+            for (const name of names)
                 ui.action(links,__(name.replace("ADM ","")),()=>frappe.set_route("query-report",name,{
                     from_date:from.get_value(),to_date:to.get_value(),company:company.get_value()
                 }));

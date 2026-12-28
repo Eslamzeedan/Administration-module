@@ -5,7 +5,7 @@ from contextvars import ContextVar
 import frappe
 from eup_administration.mobile_push import queue_notice
 from eup_administration import department_routing as route
-from frappe.utils import cint, add_days, getdate
+from frappe.utils import add_days, cint, get_datetime, getdate, now_datetime
 from eup_administration import runner, submissions
 from eup_administration.handoffs import members
 
@@ -157,15 +157,52 @@ def can_dispatch(doc):
     )
 
 
+def runner_choices(doc):
+    users = [u for u in members(runner.RUNNER_ROLE)
+             if u != doc.assigned_runner and runner.assignable(doc, u) and route.in_scope(doc, u)]
+    return frappe.get_all("User", filters={"name": ["in", users]}, fields=["name", "full_name"],
+                          order_by="full_name asc, name asc") if users else []
+
+
 @frappe.whitelist(methods=["GET"])
 def dispatch_options(name):
     doc = frappe.get_doc(DOCTYPE, name)
     doc.check_permission("read")
     if not can_dispatch(doc):
         frappe.throw("Dispatch unavailable", frappe.PermissionError)
-    users = [u for u in members(runner.RUNNER_ROLE) if runner.assignable(doc, u) and route.in_scope(doc, u)]
-    return frappe.get_all("User", filters={"name": ["in", users]}, fields=["name", "full_name"],
-                          order_by="full_name asc, name asc") if users else []
+    return runner_choices(doc)
+
+
+@frappe.whitelist(methods=["GET"])
+def reassign_options(name):
+    """Runners who may take over an errand that already has one."""
+    if not runner.capabilities(name)["reassign"]:
+        frappe.throw("Reassignment unavailable", frappe.PermissionError)
+    return runner_choices(frappe.get_doc(DOCTYPE, name))
+
+
+@frappe.whitelist(methods=["GET"])
+def running(offset=0):
+    """Assigned and started errands a manager can hand over or cancel."""
+    if not runner.is_admin():
+        return {"rows": [], "more": False}
+    offset, now = max(0, cint(offset)), now_datetime()
+    found, start = [], 0
+    # Department scope is checked per errand, so page over the permitted ones only.
+    while len(found) < offset + 21:
+        batch = frappe.get_list(DOCTYPE, filters={"status": ["in", ["Assigned", "In Progress"]]},
+            fields=["name", "purpose", "service_location", "needed_by", "status", "assigned_runner",
+                    "requested_by", "department", "company"],
+            order_by="needed_by asc, name asc", start=start, page_length=50)
+        found += [row for row in batch if route.in_scope(row)]
+        if len(batch) < 50:
+            break
+        start += 50
+    rows = found[offset:offset + 20]
+    for row in rows:
+        row["runner_name"] = frappe.db.get_value("User", row.assigned_runner, "full_name")
+        row["overdue"] = get_datetime(row.needed_by) < now
+    return {"rows": rows, "more": len(found) > offset + 20}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -188,7 +225,7 @@ def my_errands(bucket="due", offset=0):
         frappe.throw("Unknown errand list")
     user = frappe.session.user
     if not runner.valid_runner(user):
-        return {"rows": [], "more": False, "runner": False}
+        return {"rows": [], "more": False, "runner": False, "dispatcher": runner.is_admin(user)}
     filters = {"assigned_runner": user, "status": "In Progress" if bucket == "active" else "Assigned"}
     today = getdate()
     if bucket != "active":
@@ -198,4 +235,4 @@ def my_errands(bucket="due", offset=0):
                            order_by="needed_by asc, name asc", start=max(0, cint(offset)), page_length=21)
     for row in rows:
         row["overdue"] = getdate(row.needed_by) < today
-    return {"rows": rows[:20], "more": len(rows) > 20, "runner": True}
+    return {"rows": rows[:20], "more": len(rows) > 20, "runner": True, "dispatcher": runner.is_admin(user)}

@@ -67,6 +67,12 @@
       "is_query_report": 1
     },
     {
+      "label": "ADM Errand Costs",
+      "type": "Report",
+      "link_to": "ADM Errand Costs",
+      "is_query_report": 1
+    },
+    {
       "label": "ADM Meeting Utilization",
       "type": "Report",
       "link_to": "ADM Meeting Utilization",
