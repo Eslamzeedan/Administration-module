@@ -77,6 +77,7 @@ def task(kind, name):
     if kind == ERRAND:
         result.update(location=doc.service_location, due=doc.needed_by, rides=len(doc.get("rides") or []),
                       total=doc.actual_transport_cost, currency=doc.currency,
+                      receipts=[row.booking_reference for row in doc.get("rides") or [] if row.booking_reference],
                       assigned=doc.assigned_runner == frappe.session.user and runner.valid_runner(frappe.session.user))
     # The source read check gates this projection; only time and status are returned.
     rows = frappe.get_all("ADM Request Event", filters={"reference_doctype":kind,"reference_name":name},

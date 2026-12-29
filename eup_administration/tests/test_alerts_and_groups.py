@@ -3,6 +3,7 @@
 Requires a disposable test-/staging- site.
 """
 import base64
+from hashlib import sha256
 from io import BytesIO
 from unittest.mock import patch
 
@@ -335,6 +336,18 @@ class TestLateSteps(AlertCase):
             runner.reassign_runner(name, self.second, "Sick")
         with self.acting(self.courier), self.assertRaises(frappe.PermissionError):
             mobile_execution.start(name, 600)
+
+    def test_the_copy_names_the_receipts_the_server_already_has(self):
+        name, photo = self.assigned(), self.photo()
+        with self.acting(self.courier):
+            mobile_execution.start(name)
+            self.assertEqual(mobile_execution.my_tasks()["tasks"][0]["receipts"], [])
+            for _ in range(2):
+                mobile_execution.evidence(name, "ride", photo, pickup="A", dropoff="B",
+                                          ridden_at=str(now_datetime())[:19], fare=40)
+            task = mobile_execution.my_tasks()["tasks"][0]
+        self.assertEqual(task["receipts"], ["MOB-" + sha256(base64.b64decode(photo)).hexdigest()])
+        self.assertEqual((task["rides"], task["total"]), (1, 40))
 
     def test_offline_copy_holds_only_own_open_errands(self):
         mine, theirs = self.assigned(), self.assigned(self.second)

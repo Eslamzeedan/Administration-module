@@ -7,6 +7,7 @@
 - Runners keep working without a connection: the app opens on the last saved list, and start, ride and completion steps with their photos wait on the phone and are sent when the server is reachable, even with the app closed. A late step keeps the time it was done, and a comment on the errand shows both times. If the server refuses a step, the runner is told and can retry or delete it.
 - Background checks now also run on a network without internet access, such as an isolated company Wi-Fi.
 - Includes the certificate warning of 1.15.1. The Firebase build in `android/push` and `android/Pilot/push` has the same screens.
+- Firebase push no longer needs `firebase-admin`. The site setting `adm_fcm_credentials` names the service account key on the server, and `check_setup` asks Google to accept it.
 - The offline updater starts from 4.2.1 only.
 
 # Android 1.15.1 (code 21) — certificate warning

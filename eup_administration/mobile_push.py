@@ -1,7 +1,5 @@
 """Send a private, content-free mobile signal after a notice commits."""
-from datetime import timedelta
 import hashlib
-from importlib.util import find_spec
 import re
 
 import frappe
@@ -13,39 +11,48 @@ TOKEN = re.compile(r"[A-Za-z0-9:_-]{20,2048}")
 BINDING = re.compile(r"[0-9a-f]{32}")
 
 
-MISSING_LIBRARY = "Firebase push is configured but firebase-admin is not installed"
-
-
-def enabled():
-    return bool(frappe.conf.get("adm_fcm_project_id"))
+SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
+ENDPOINT = "https://fcm.googleapis.com/v1/projects/{0}/messages:send"
+CREDENTIALS_FAILED = "Firebase push is configured but its server credentials do not work"
 
 
 def ready():
-    """Push is configured and can be sent. In-app notices never depend on this."""
-    if not enabled():
-        return False
-    if find_spec("firebase_admin"):
-        return True
-    # One visible entry a day, instead of a failed background job for every notice.
-    if frappe.cache.set(frappe.cache.make_key("eup_push_library_missing"), 1, ex=86400, nx=True):
-        frappe.log_error(title=MISSING_LIBRARY, defer_insert=True, message=(
-            "Notices still appear inside the app. To enable push, run in the bench folder: "
-            "./env/bin/pip install 'firebase-admin>=7,<8', then: bench restart"))
-    return False
+    """Push is configured. In-app notices never depend on this."""
+    return bool(frappe.conf.get("adm_fcm_project_id"))
+
+
+def _session():
+    """An authorized HTTPS session. Uses the libraries Frappe already installs.
+
+    The site setting adm_fcm_credentials names the service account key on this server;
+    without it, Google's application default credentials apply.
+    """
+    from google.auth.transport.requests import AuthorizedSession, Request
+
+    path = frappe.conf.get("adm_fcm_credentials")
+    if path:
+        from google.oauth2.service_account import Credentials
+        credentials = Credentials.from_service_account_file(path, scopes=[SCOPE])
+        if credentials.project_id != frappe.conf.get("adm_fcm_project_id"):
+            raise ValueError("The key belongs to another Firebase project")
+    else:
+        import google.auth
+        credentials = google.auth.default(scopes=[SCOPE])[0]
+    credentials.refresh(Request())
+    return AuthorizedSession(credentials)
 
 
 def check_setup():
     """For the administrator: bench --site SITE execute eup_administration.mobile_push.check_setup"""
-    if not enabled():
+    if not ready():
         return "Firebase push is off: adm_fcm_project_id is not set"
-    if not find_spec("firebase_admin"):
-        return MISSING_LIBRARY
-    import google.auth
     try:
-        google.auth.default(scopes=["https://www.googleapis.com/auth/firebase.messaging"])
+        _session().close()
     except Exception as error:
-        return f"Firebase server credentials cannot be loaded ({type(error).__name__})"
-    return "Ready. Workers need the same credentials in their own environment"
+        # The type is enough to act on; the text could quote the key.
+        return f"{CREDENTIALS_FAILED} ({type(error).__name__})"
+    phones = frappe.db.count(DOCTYPE, {"valid_until": [">", now_datetime()]})
+    return f"Ready. Google accepted the server key. Registered phones: {phones}"
 
 
 def _valid_binding(binding):
@@ -101,31 +108,39 @@ def send_notice(notice):
     if not devices:
         return
 
-    # Import only on a configured worker. Credentials use Google ADC.
-    import firebase_admin
-    from firebase_admin import messaging
-
-    project = str(frappe.conf.adm_fcm_project_id)
-    app_name = "eup-fcm-" + project
     try:
-        app = firebase_admin.get_app(app_name)
-    except ValueError:
-        app = firebase_admin.initialize_app(options={"projectId": project}, name=app_name)
-    errors = 0
-    for device in devices:
-        try:
-            messaging.send(
-                messaging.Message(
-                    token=device.registration_token,
-                    data={"kind": "administration_notice", "binding": device.binding},
-                    android=messaging.AndroidConfig(priority="high", ttl=timedelta(minutes=5)),
-                ),
-                app=app,
-            )
-        except messaging.UnregisteredError:
-            frappe.db.delete(DOCTYPE, {"name": device.name, "binding": device.binding})
-        except Exception:
-            # Provider errors can contain registration tokens. Keep logs generic.
+        session = _session()
+    except Exception as error:
+        # One visible entry a day, instead of a failed background job for every notice.
+        if frappe.cache.set(frappe.cache.make_key("eup_push_credentials_failed"), 1, ex=86400, nx=True):
+            frappe.log_error(title=CREDENTIALS_FAILED, message=(
+                f"{type(error).__name__}. Notices still appear inside the app. To see the current state run: "
+                "bench --site SITE execute eup_administration.mobile_push.check_setup"))
+        return
+    url, errors = ENDPOINT.format(frappe.conf.adm_fcm_project_id), 0
+    with session:
+        for device in devices:
+            try:
+                reply = session.post(url, timeout=10, json={"message": {
+                    "token": device.registration_token,
+                    "data": {"kind": "administration_notice", "binding": device.binding},
+                    "android": {"priority": "HIGH", "ttl": "300s"},
+                }})
+                if reply.status_code == 200:
+                    continue
+                if _unregistered(reply):
+                    frappe.db.delete(DOCTYPE, {"name": device.name, "binding": device.binding})
+                    continue
+            except Exception:
+                pass  # Provider errors can contain registration tokens. Keep logs generic.
             errors += 1
     if errors:
         frappe.logger("eup_mobile_push").warning("FCM delivery failed for %s device(s)", errors)
+
+
+def _unregistered(reply):
+    """The app was removed from that phone, or Firebase replaced its token."""
+    if reply.status_code != 404:
+        return False
+    details = (reply.json().get("error") or {}).get("details") or []
+    return any(isinstance(row, dict) and row.get("errorCode") == "UNREGISTERED" for row in details)

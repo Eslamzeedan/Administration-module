@@ -127,6 +127,12 @@ final class Offline {
         switch(step.optString("action")){
             case "start":if("Assigned".equals(task.optString("status")))task.put("status","In Progress");break;
             case "ride":
+                // The server may already have this ride although its answer never arrived.
+                JSONArray receipts=task.optJSONArray("receipts");
+                if(receipts==null)receipts=new JSONArray();
+                String receipt=step.optString("receipt");
+                for(int i=0;i<receipts.length();i++)if(receipts.optString(i).equals(receipt))return;
+                task.put("receipts",receipts.put(receipt));
                 double fare=0;
                 try{fare=Double.parseDouble(step.getJSONObject("fields").optString("fare"));}catch(NumberFormatException ignored){}
                 task.put("rides",task.optInt("rides")+1).put("total",Math.round((task.optDouble("total",0)+fare)*100)/100.0);break;
@@ -146,11 +152,17 @@ final class Offline {
         return found;
     }
     static int count(Context c){try{return steps(c).size();}catch(JSONException e){return 0;}}
+    /** The reference under which the server records a ride with this receipt. */
+    private static String reference(byte[] image)throws java.security.NoSuchAlgorithmException{
+        StringBuilder text=new StringBuilder("MOB-");
+        for(byte b:java.security.MessageDigest.getInstance("SHA-256").digest(image))text.append(String.format(Locale.US,"%02x",b));
+        return text.toString();
+    }
     private static synchronized String add(Context c,String errand,String action,JSONObject fields,byte[] image)throws Exception{
         long now=System.currentTimeMillis();
         String id=String.format(Locale.US,"%015d-%s",now,UUID.randomUUID());
         if(image!=null)write(new File(folder(c),id+".img"),image);
-        write(new File(folder(c),id+".json"),owned(c).put("id",id).put("errand",errand).put("action",action)
+        write(new File(folder(c),id+".json"),owned(c).put("receipt",image==null?"":reference(image)).put("id",id).put("errand",errand).put("action",action)
             .put("fields",fields).put("created",now).put("problem","").toString().getBytes("UTF-8"));
         return id;
     }
