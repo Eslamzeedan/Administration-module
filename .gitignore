@@ -14,3 +14,6 @@ local.properties
 
 *.apk
 *.idsig
+
+# Local Redis snapshots
+dump.rdb
