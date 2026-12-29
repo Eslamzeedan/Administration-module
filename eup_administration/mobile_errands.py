@@ -6,7 +6,7 @@ import frappe
 from eup_administration.mobile_push import queue_notice
 from eup_administration import department_routing as route
 from frappe.utils import add_days, cint, get_datetime, getdate, now_datetime
-from eup_administration import runner, submissions
+from eup_administration import errand_areas, runner, submissions
 from eup_administration.handoffs import members
 
 DOCTYPE = "ADM Service Request"
@@ -98,7 +98,7 @@ def notify_transition(doc):
         frappe.publish_realtime("notification", user=user, after_commit=True)
 
 
-CREATE_FIELDS = {"request_type", "purpose", "service_location", "priority", "needed_by"}
+CREATE_FIELDS = {"request_type", "purpose", "service_location", "service_area", "priority", "needed_by"}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -224,15 +224,18 @@ def my_errands(bucket="due", offset=0):
     if bucket not in ("due", "upcoming", "active"):
         frappe.throw("Unknown errand list")
     user = frappe.session.user
+    manager = runner.is_admin(user)  # `summary` tells the phone that this server has the 4.3.0 manager screens.
     if not runner.valid_runner(user):
-        return {"rows": [], "more": False, "runner": False, "dispatcher": runner.is_admin(user)}
+        return {"rows": [], "more": False, "runner": False, "dispatcher": manager, "summary": manager}
     filters = {"assigned_runner": user, "status": "In Progress" if bucket == "active" else "Assigned"}
     today = getdate()
     if bucket != "active":
         tomorrow = add_days(today, 1)
         filters["needed_by"] = ["<" if bucket == "due" else ">=", str(tomorrow) + " 00:00:00"]
-    rows = frappe.get_list(DOCTYPE, filters=filters, fields=["name", "purpose", "service_location", "needed_by"],
+    rows = frappe.get_list(DOCTYPE, filters=filters, fields=["name", "purpose", "service_location", "service_area", "needed_by"],
                            order_by="needed_by asc, name asc", start=max(0, cint(offset)), page_length=21)
+    areas = errand_areas.enabled_areas() if rows else []
     for row in rows:
         row["overdue"] = getdate(row.needed_by) < today
-    return {"rows": rows[:20], "more": len(rows) > 20, "runner": True, "dispatcher": runner.is_admin(user)}
+        row["area"] = row.pop("service_area") or errand_areas.recognise(row.service_location, areas)
+    return {"rows": rows[:20], "more": len(rows) > 20, "runner": True, "dispatcher": manager, "summary": manager}

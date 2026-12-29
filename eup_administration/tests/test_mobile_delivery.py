@@ -1,8 +1,7 @@
 """Request replay under concurrency, and Firebase push. Requires a disposable test-/staging- site."""
-import sys
 import threading
-import types
 from contextlib import contextmanager
+from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -150,24 +149,31 @@ class TestSubmissionClaims(MobileCase):
 
 
 class FakeFirebase:
-    """Stands in for firebase_admin so that nothing leaves the test site."""
+    """Stands in for the authorized session so that nothing leaves the test site."""
 
     def __init__(self):
-        self.sent, self.fail = [], None
-        self.UnregisteredError = type("UnregisteredError", (Exception,), {})
-        messaging = types.ModuleType("firebase_admin.messaging")
-        messaging.UnregisteredError = self.UnregisteredError
-        messaging.Message = messaging.AndroidConfig = lambda **values: values
-        messaging.send = self.send
-        admin = types.ModuleType("firebase_admin")
-        admin.messaging = messaging
-        admin.get_app = lambda name: name
-        self.modules = {"firebase_admin": admin, "firebase_admin.messaging": messaging}
+        self.sent, self.fail, self.urls = [], {}, []
 
-    def send(self, message, app):
-        if self.fail and message["token"] in self.fail:
-            raise self.fail[message["token"]]
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.close()
+
+    def close(self):
+        pass
+
+    def post(self, url, json, timeout):
+        message = json["message"]
+        self.urls.append(url)
+        failure = self.fail.get(message["token"])
+        if isinstance(failure, Exception):
+            raise failure
+        if failure:
+            code, detail = failure
+            return SimpleNamespace(status_code=code, json=lambda: {"error": {"details": [{"errorCode": detail}]}})
         self.sent.append(message)
+        return SimpleNamespace(status_code=200)
 
 
 class TestFirebasePush(MobileCase):
@@ -180,9 +186,8 @@ class TestFirebasePush(MobileCase):
             self.trip = frappe.get_doc(TRIP, mobile_work.request_car(self.trip_values())["name"])
 
     @contextmanager
-    def installed(self, value=True):
-        with patch.object(mobile_push, "find_spec", lambda name: object() if value else None), \
-                patch.dict(sys.modules, self.firebase.modules), patch.object(frappe, "enqueue") as enqueue:
+    def installed(self):
+        with patch.object(mobile_push, "_session", lambda: self.firebase), patch.object(frappe, "enqueue") as enqueue:
             yield enqueue
 
     def register(self, user, token, binding="a" * 32):
@@ -213,6 +218,7 @@ class TestFirebasePush(MobileCase):
             mobile_push.send_notice(self.notice())
         self.assertEqual([m["token"] for m in self.firebase.sent], ["e" * 40])
         self.assertEqual(self.firebase.sent[0]["data"], {"kind": "administration_notice", "binding": "a" * 32})
+        self.assertEqual(self.firebase.urls, ["https://fcm.googleapis.com/v1/projects/test-project/messages:send"])
 
     def test_phone_handed_to_another_user_stops_serving_the_first(self):
         other = self.person("other", ["Administration User"])
@@ -246,28 +252,45 @@ class TestFirebasePush(MobileCase):
 
     def test_one_failing_phone_does_not_block_the_next_and_dead_tokens_go(self):
         with self.installed():
-            for token in ("d", "x", "g"):
-                self.register(self.employee, token * 40, token.replace("x", "c").replace("g", "e") * 32)
-            self.firebase.fail = {"d" * 40: self.firebase.UnregisteredError(), "x" * 40: RuntimeError("x" * 40)}
+            for token, binding in (("d", "d"), ("x", "c"), ("n", "f"), ("g", "e")):
+                self.register(self.employee, token * 40, binding * 32)
+            self.firebase.fail = {"d" * 40: (404, "UNREGISTERED"), "x" * 40: RuntimeError("x" * 40),
+                                  "n" * 40: (404, "NOT_FOUND")}
             with patch.object(frappe, "logger") as logger:
                 mobile_push.send_notice(self.notice())
         self.assertEqual([m["token"] for m in self.firebase.sent], ["g" * 40])
         self.assertEqual(set(frappe.get_all(DEVICE, filters={"account": self.employee}, pluck="registration_token")),
-                         {"x" * 40, "g" * 40})
+                         {"x" * 40, "n" * 40, "g" * 40})
         self.assertNotIn("x" * 40, str(logger.mock_calls))
 
-    def test_missing_library_is_reported_once_and_notices_still_arrive(self):
-        frappe.cache.delete_value("eup_push_library_missing")
-        self.addCleanup(frappe.cache.delete_value, "eup_push_library_missing")
-        with self.installed(False) as enqueue, patch.object(frappe, "log_error") as log:
-            handoffs.notify(self.trip, [self.employee], "First")
-            handoffs.notify(self.trip, [self.employee], "Second")
-            self.assertEqual(self.register(self.employee, "e" * 40), {"enabled": False})
-            self.assertEqual(mobile_push.check_setup(), mobile_push.MISSING_LIBRARY)
-            enqueue.assert_not_called()
+    def test_bad_server_key_is_reported_once_and_notices_still_arrive(self):
+        frappe.cache.delete_value("eup_push_credentials_failed")
+        self.addCleanup(frappe.cache.delete_value, "eup_push_credentials_failed")
+        self.addCleanup(frappe.conf.pop, "adm_fcm_credentials", None)
+        frappe.conf.adm_fcm_credentials = "/nonexistent/key.json"
+        with self.installed():
+            self.register(self.employee, "e" * 40)
+        with patch.object(frappe, "enqueue"), patch.object(frappe, "log_error") as log:
+            for _ in range(2):
+                mobile_push.send_notice(self.notice())
             self.assertEqual(log.call_count, 1)
+            self.assertNotIn("/nonexistent", str(log.mock_calls))
+            self.assertIn("FileNotFoundError", mobile_push.check_setup())
         self.assertEqual(frappe.db.count("Notification Log", {"document_name": self.trip.name,
-                                                               "for_user": self.employee}), 2)
+                                                               "for_user": self.employee, "subject": "Secret subject"}), 2)
+
+    def test_the_key_must_belong_to_the_configured_project(self):
+        self.addCleanup(frappe.conf.pop, "adm_fcm_credentials", None)
+        frappe.conf.adm_fcm_credentials = "key.json"
+        key = SimpleNamespace(project_id="other-project", refresh=lambda request: self.fail("must not contact Google"))
+        with patch("google.oauth2.service_account.Credentials.from_service_account_file", return_value=key):
+            with self.assertRaises(ValueError):
+                mobile_push._session()
+
+    def test_check_setup_counts_registered_phones(self):
+        with self.installed():
+            self.register(self.employee, "e" * 40)
+            self.assertIn("Ready", mobile_push.check_setup())
 
     def test_push_is_silent_until_configured_and_rejects_bad_input(self):
         with self.installed() as enqueue:

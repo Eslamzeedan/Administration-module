@@ -61,12 +61,23 @@ final class Errands {
         card.addView(spinner);return spinner;
     }
     void form(){
+        ui.frame(Lang.s(R.string.ui_request_an_errand),true);
+        ui.call(()->{
+            try{return Api.method(ui,"eup_administration.errand_areas.options",null).getJSONArray("message");}
+            catch(Exception e){return new JSONArray();}  // Optional, and unknown to servers before 4.3.0.
+        },areas->form((JSONArray)areas));
+    }
+    private void form(JSONArray areas)throws JSONException{
         String requestId=java.util.UUID.randomUUID().toString();
         ui.frame(Lang.s(R.string.ui_request_an_errand),true);
         LinearLayout card=ui.card();
         Spinner type=choices(card,Lang.s(R.string.ui_errand_type),LABELS);
         EditText purpose=ui.field(card,Lang.s(R.string.ui_purpose_of_errand),1);
         EditText location=ui.field(card,Lang.s(R.string.ui_service_location),1);
+        String[] names=new String[areas.length()+1];
+        names[0]=Work.t("حسب المكان المكتوب","From the written location");
+        for(int i=1;i<names.length;i++)names[i]=areas.getString(i-1);
+        Spinner area=names.length==1?null:choices(card,Work.t("المنطقة (اختياري)","Area (optional)"),names);
         Spinner priority=choices(card,Lang.s(R.string.ui_priority),new String[]{Lang.s(R.string.ui_normal),Lang.s(R.string.ui_urgent)});
         String[] date={""};
         ui.dateButton(card,Lang.s(R.string.ui_required_by),date,0);
@@ -76,9 +87,11 @@ final class Errands {
             if(where.isEmpty()){location.setError(Lang.s(R.string.ui_enter_the_service_location));return;}
             if(date[0].isEmpty()){ui.error(new Exception(Lang.s(R.string.ui_select_the_required_date_and_time)));return;}
             String kind=TYPES[type.getSelectedItemPosition()], urgency=priority.getSelectedItemPosition()==1?"Urgent":"Normal";
+            String zone=area==null||area.getSelectedItemPosition()==0?"":names[area.getSelectedItemPosition()];
             ui.call(()->{
                 JSONObject doc=new JSONObject().put("request_type",kind).put("purpose",why).put("service_location",where)
                     .put("priority",urgency).put("needed_by",date[0]);
+                if(!zone.isEmpty())doc.put("service_area",zone);
                 return Api.method(ui,"eup_administration.mobile_errands.create",new JSONObject().put("values",doc)
                     .put("request_id",requestId)).getJSONObject("message").getString("name");
             },id->submitted((String)id));

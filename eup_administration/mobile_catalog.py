@@ -8,6 +8,7 @@ MODULE = "EuP Administration"
 GROUPS = {
     "الطلبات والموافقات": {
         "General Service Request": "طلبات الخدمات العامة", "Service Request": "مشاوير المناديب",
+        "Errand Area": "مناطق المشاوير",
         "Request Registry": "سجل الطلبات", "Request Event": "أحداث الطلبات",
         "Approval Case": "حالات الموافقة", "Approval Decision": "قرارات الموافقة",
         "Request Feedback": "تقييم الطلبات", "Operation Feedback": "تقييم العمليات"},
@@ -36,7 +37,7 @@ GROUPS = {
         "Notification Outbox": "صندوق إرسال الإشعارات"},
     "التقارير": {
         "Department Consumption": "استهلاك الأقسام", "Fleet Costs": "تكاليف الأسطول",
-        "Errand Costs": "مشاوير المناديب وتكلفة كريم",
+        "Errand Costs": "مشاوير المناديب وتكلفة كريم", "Daily Summary": "الملخص اليومي",
         "Low Stock": "الأصناف منخفضة المخزون", "Meeting Utilization": "استخدام قاعات الاجتماعات",
         "Renewals and Service": "التجديدات والصيانة", "Trip Register": "سجل الرحلات"},
     "لوحات الإدارة": {

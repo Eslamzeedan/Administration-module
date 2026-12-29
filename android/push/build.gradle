@@ -11,8 +11,8 @@ android {
         applicationId 'com.eupegypt.administration.stage'
         minSdk 26
         targetSdk 34
-        versionCode 20
-        versionName '1.15.0-stage-push'
+        versionCode 22
+        versionName '1.16.0-stage-push'
     }
 
     sourceSets.main {

@@ -1,3 +1,21 @@
+# 4.3.0 and Android 1.16.0 (code 22) — alerts, daily summary, grouped errands, work without a connection
+
+- Expiry alerts for vehicle licences and insurance, driver licences, contracts and other dated records: at the notice period, 7 days before, 1 day before and once expired. A driver also gets their own licence alert. Contracts keep their own notice days.
+- A daily summary for managers: late errands, requests waiting for a decision or a runner, Careem spend for yesterday and this month, and what expires soon. It arrives as a notice, and opens as the report ADM Daily Summary or on the phone. A day with nothing to report sends nothing.
+- ADM Settings switches both on or off and sets the hour (8:00) and the notice days (30).
+- Errands get an area, chosen or recognised from the address. Managers see approved errands in the same area and day together and assign them to one runner in one step, in Desk and on the phone. The list ADM Errand Area starts with Greater Cairo and can be edited.
+- Runners keep working without a connection: the app opens on the last saved list, and start, ride and completion steps with their photos wait on the phone and are sent when the server is reachable, even with the app closed. A late step keeps the time it was done, and a comment on the errand shows both times. If the server refuses a step, the runner is told and can retry or delete it.
+- Background checks now also run on a network without internet access, such as an isolated company Wi-Fi.
+- Includes the certificate warning of 1.15.1. The Firebase build in `android/push` and `android/Pilot/push` has the same screens.
+- Firebase push no longer needs `firebase-admin`. The site setting `adm_fcm_credentials` names the service account key on the server, and `check_setup` asks Google to accept it.
+- The offline updater starts from 4.2.1 only.
+
+# Android 1.15.1 (code 21) — certificate warning
+
+- When the server certificate is not trusted, the app shows a warning with its owner, expiry date and SHA-256 fingerprint. The user can go back or continue anyway. The warning comes before the password or session is sent.
+- An accepted certificate is remembered for that server address and also covers alerts and Desk pages. A different certificate warns again, with a stronger message.
+- HTTPS connections with a trusted certificate behave as before. No server change.
+
 # 4.2.1 — one Administration entry that survives migrate
 
 - With `adm_single_navigation` set, the EuP Administration icon stays on the main desk after every migrate. The old v2 and v3 icons stay hidden.

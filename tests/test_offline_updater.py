@@ -12,7 +12,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 OFFLINE = ROOT / "deploy/offline"
 SITE = "erp.eup-cairo.local"
-BRANCH = "release/administration-v4.2.1"
+BRANCH = "release/administration-v4.3.0"
 
 FAKE_FRAPPE = '''
 import json, os
@@ -72,17 +72,17 @@ class OfflineUpdaterTests(unittest.TestCase):
 
         self.git("init", "-q", "-b", "main", ".")
         (self.app / "eup_administration/public/css/administration.css").write_text("a{}")
-        base = self.commit("4.0.2")
+        base = self.commit("4.2.1")
         self.git("switch", "-qc", BRANCH)
-        self.target = self.commit("4.2.1")
+        self.target = self.commit("4.3.0")
         self.git("bundle", "create", "-q", str(self.package / "update.bundle"), f"{base}..{BRANCH}")
         self.git("switch", "-q", "main")
         self.git("branch", "-qD", BRANCH)
         for name in ("verify-site.py", "check-restart.py"):
             shutil.copy(OFFLINE / name, self.package)
         source = (OFFLINE / "update.sh").read_text()
-        self.assertEqual(source.count("base=488ad01bf8e2b701e4dcd743e1e81ce3fc7d9035"), 1)
-        (self.package / "update.sh").write_text(source.replace("488ad01bf8e2b701e4dcd743e1e81ce3fc7d9035", base))
+        self.assertEqual(source.count("base=afd697eae51b21c3a4b3680b5514faee3e3264af"), 1)
+        (self.package / "update.sh").write_text(source.replace("afd697eae51b21c3a4b3680b5514faee3e3264af", base))
         (self.package / "target-commit.txt").write_text(self.target + "\n")
         self.seal()
 
@@ -120,28 +120,11 @@ class OfflineUpdaterTests(unittest.TestCase):
     def backup(self):
         return next((self.home / "eup-upgrade-backups").iterdir())
 
-    def test_package_built_on_4_1_0_refuses_other_versions(self):
-        (self.package / "base-commit.txt").write_text(self.git("rev-parse", "HEAD") + "\n")
-        self.seal()
+    def test_other_installed_versions_are_refused(self):
+        self.commit("4.1.0")
         code, output = self.update("check")
         self.assertNotEqual(code, 0)
-        self.assertIn("Expected installed code version 4.1.0", output)
-
-    def test_upgrade_from_4_1_0(self):
-        base = self.commit("4.1.0")
-        self.git("switch", "-qc", BRANCH)
-        self.target = self.commit("4.2.1")
-        self.git("bundle", "create", "-q", str(self.package / "update.bundle"), f"{base}..{BRANCH}")
-        self.git("switch", "-q", "main")
-        self.git("branch", "-qD", BRANCH)
-        (self.package / "base-commit.txt").write_text(base + "\n")
-        (self.package / "target-commit.txt").write_text(self.target + "\n")
-        self.seal()
-        code, output = self.update("apply")
-        self.assertEqual(code, 0, output)
-        self.assertIn("4.1.0 to 4.2.1", output)
-        self.assertEqual(self.update("finish", self.backup(), EUP_RESTART_CONFIRMED="1")[0], 0)
-        self.assertEqual(self.state()["maintenance"], 0)
+        self.assertIn("only upgrades the reviewed 4.2.1 baseline", output)
 
     def test_clean_upgrade_opens_the_site_only_after_a_confirmed_restart(self):
         code, output = self.update("apply")

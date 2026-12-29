@@ -3,6 +3,8 @@ from hashlib import sha256
 import frappe
 from frappe.utils import now_datetime
 
+from eup_administration.runner import step_time
+
 SUPPORTED = {
     "ADM Trip": "Fleet",
     "ADM Service Request": "Runner",
@@ -76,7 +78,7 @@ def sync_document(doc, method=None, *, emit_events=True, rebuild=False):
         event = frappe.get_doc({
             "doctype": "ADM Request Event", "reference_doctype": doc.doctype,
             "reference_name": doc.name, "event_type": "Created" if old is None else "Status Changed",
-            "actor": frappe.session.user or "Administrator", "occurred_at": now_datetime(),
+            "actor": frappe.session.user or "Administrator", "occurred_at": step_time(),
             "old_status": old, "new_status": state,
         }).insert(ignore_permissions=True)
         from eup_administration.v3.notifications import prepare_event

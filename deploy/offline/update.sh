@@ -5,15 +5,10 @@ umask 077
 pkg=$(cd -- "$(dirname -- "$0")" && pwd -P)
 mode=${1:-check}
 site=erp.eup-cairo.local
-branch=release/administration-v4.2.1
-# The installed commit this package starts from. A package for a site that already runs
-# 4.1.0 names that commit in base-commit.txt; without the file it starts from 4.0.2.
-base=488ad01bf8e2b701e4dcd743e1e81ce3fc7d9035
-from=4.0.2
-if [[ -f "$pkg/base-commit.txt" ]]; then
-  base=$(cat "$pkg/base-commit.txt")
-  from=4.1.0
-fi
+branch=release/administration-v4.3.0
+# The installed commit this package starts from: the published 4.2.1.
+base=afd697eae51b21c3a4b3680b5514faee3e3264af
+from=4.2.1
 target=$(cat "$pkg/target-commit.txt")
 benchdir=${EUP_BENCH_DIR:-"$HOME/frappe-bench"}
 cd -- "$benchdir"
@@ -27,7 +22,6 @@ snapshot() { (cd sites && "$benchdir/env/bin/python" "$pkg/verify-site.py" "$@")
 
 case "$mode" in check|apply|resume|finish) ;; *) fail 'Use check, apply, resume BACKUP_DIR, or finish BACKUP_DIR' ;; esac
 [[ $target =~ ^[0-9a-f]{40}$ ]] || fail 'Invalid target commit'
-[[ $base =~ ^[0-9a-f]{40}$ ]] || fail 'Invalid base commit'
 (cd "$pkg" && sha256sum --strict -c SHA256SUMS.txt)
 command -v bench >/dev/null || fail 'Run as the Bench owner with bench on PATH'
 shopt -s nullglob
@@ -94,7 +88,7 @@ abandoned() {
 if [[ $mode == resume || $mode == finish ]]; then
   [[ $# == 2 ]] || fail 'Pass the backup directory printed by apply'
   backup=$(realpath -- "$2")
-  [[ $backup == "$HOME"/eup-upgrade-backups/eup-4.2.1-* && -d $backup ]] || fail 'Backup directory is wrong'
+  [[ $backup == "$HOME"/eup-upgrade-backups/eup-4.3.0-* && -d $backup ]] || fail 'Backup directory is wrong'
 fi
 
 if [[ $mode == resume ]]; then
@@ -135,12 +129,12 @@ repo bundle verify "$pkg/update.bundle"
   fail 'Bundle does not contain the expected release'
 maintenance=$(snapshot preflight "$from")
 [[ $maintenance == 0 || $maintenance == 1 ]] || fail 'Site preflight did not complete'
-echo "Preflight passed for $site ($from to 4.2.1)."
+echo "Preflight passed for $site ($from to 4.3.0)."
 [[ $mode == apply ]] || exit 0
 read -r -p "Type $site to back up and upgrade: " confirmation
 [[ $confirmation == "$site" ]] || fail 'Cancelled'
 
-backup="$HOME/eup-upgrade-backups/eup-4.2.1-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+backup="$HOME/eup-upgrade-backups/eup-4.3.0-$(date -u +%Y%m%dT%H%M%SZ)-$$"
 mkdir -p -- "$backup/site"
 chmod 700 -- "$backup" "$backup/site"
 printf '%s\n' "$maintenance" > "$backup/maintenance-before.txt"
@@ -154,7 +148,7 @@ repo fetch --no-tags "$pkg/update.bundle" "refs/heads/$branch"
 [[ $(repo rev-parse FETCH_HEAD) == "$target" ]] || fail 'Fetched an unexpected commit'
 repo merge-base --is-ancestor "$base" "$target" || fail 'Release is not a fast-forward'
 repo diff --quiet "$base" "$target" -- "$css" || fail 'Bundled CSS differs; review local overrides'
-repo branch "eup-before-4.2.1-$(date -u +%Y%m%dT%H%M%SZ)-$$" "$base"
+repo branch "eup-before-4.3.0-$(date -u +%Y%m%dT%H%M%SZ)-$$" "$base"
 
 trap 'abandoned' EXIT
 bench --site "$site" set-maintenance-mode on

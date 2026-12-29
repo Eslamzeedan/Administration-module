@@ -23,13 +23,17 @@ def notify(doc, users, title):
     for user in sorted(set(users) - {None, "", actor}):
         if not frappe.db.get_value("User", user, "enabled") or not doc.has_permission("read", user=user):
             continue
-        # db_insert keeps this channel in-app: Notification Log.after_insert may send mail.
-        notice = frappe.get_doc(dict(doctype="Notification Log", for_user=user, from_user=actor, type="Alert",
-            app="eup_administration", document_type=doc.doctype, document_name=doc.name,
-            title=title, subject=title))
-        notice.db_insert()
-        queue_notice(notice)
-        frappe.publish_realtime("notification", user=user, after_commit=True)
+        send(user, title, doc.doctype, doc.name)
+
+
+def send(user, title, doctype, name, link=None):
+    """One in-app notice. Callers have checked that the user may read the document."""
+    # db_insert keeps this channel in-app: Notification Log.after_insert may send mail.
+    notice = frappe.get_doc(dict(doctype="Notification Log", for_user=user, from_user=frappe.session.user, type="Alert",
+        app="eup_administration", document_type=doctype, document_name=name, title=title, subject=title, link=link))
+    notice.db_insert()
+    queue_notice(notice)
+    frappe.publish_realtime("notification", user=user, after_commit=True)
 
 
 def changed(doc):

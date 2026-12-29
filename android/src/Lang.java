@@ -12,6 +12,7 @@ public final class Lang extends Application {
     private static volatile Context application;
     private static volatile Resources strings;
     @Override public void onCreate(){super.onCreate();application=this;refresh();}
+    static Context app(){return application;}
     private static String code(Context c){return c.getSharedPreferences("display",0).getString("language","ar");}
     static String code(){return code(application);}
     static boolean arabic(){return "ar".equals(code());}

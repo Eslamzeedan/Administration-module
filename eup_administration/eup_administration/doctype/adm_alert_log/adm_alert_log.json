@@ -1,0 +1,45 @@
+{
+  "doctype": "DocType",
+  "name": "ADM Alert Log",
+  "module": "EuP Administration",
+  "custom": 0,
+  "engine": "InnoDB",
+  "track_changes": 0,
+  "field_order": [
+    "alert_type",
+    "reference_doctype",
+    "reference_name",
+    "due_date",
+    "stage"
+  ],
+  "fields": [
+    {
+      "fieldname": "alert_type",
+      "label": "Alert Type",
+      "fieldtype": "Select",
+      "options": "Expiry\nDaily Summary",
+      "reqd": 1
+    },
+    {
+      "fieldname": "reference_doctype",
+      "label": "Reference DocType",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "reference_name",
+      "label": "Reference Name",
+      "fieldtype": "Data"
+    },
+    {
+      "fieldname": "due_date",
+      "label": "Due Date",
+      "fieldtype": "Date"
+    },
+    {
+      "fieldname": "stage",
+      "label": "Stage",
+      "fieldtype": "Data"
+    }
+  ],
+  "permissions": []
+}

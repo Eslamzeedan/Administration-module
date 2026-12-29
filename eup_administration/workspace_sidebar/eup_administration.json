@@ -73,6 +73,22 @@
       "icon": "chart-column"
     },
     {
+      "label": "Daily Summary",
+      "type": "Link",
+      "link_type": "Report",
+      "link_to": "ADM Daily Summary",
+      "child": 1,
+      "icon": "sunrise"
+    },
+    {
+      "label": "Errand Areas",
+      "type": "Link",
+      "link_type": "DocType",
+      "link_to": "ADM Errand Area",
+      "child": 1,
+      "icon": "map-pin"
+    },
+    {
       "label": "Fleet",
       "type": "Section Break",
       "child": 0,
